@@ -23,6 +23,19 @@ if (!config.jwtSecret || config.jwtSecret.startsWith('change-me')) {
   process.exit(1);
 }
 
+const express = require("express");
+const cors = require("cors");
+const app = express();
+
+app.use(cors({ origin: "https://https://tjgarmentssystem.vercel.app/" }));
+app.use(express.json());
+
+if (process.env.NODE_ENV !== "production") {
+  app.listen(5000, () => console.log("Running on 5000"));
+}
+
+module.exports = app;
+
 const app = express();
 app.disable('x-powered-by');
 app.use(cors({ origin: config.clientOrigins }));
