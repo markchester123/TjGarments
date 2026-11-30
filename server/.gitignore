@@ -1,0 +1,6 @@
+node_modules/
+.env
+uploads/designs/*
+uploads/references/*
+!uploads/designs/.gitkeep
+!uploads/references/.gitkeep

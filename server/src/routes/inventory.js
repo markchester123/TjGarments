@@ -1,0 +1,95 @@
+import express from 'express';
+import { pool, withTransaction } from '../db.js';
+import { requireRole } from '../middleware/auth.js';
+import { HttpError, asyncHandler } from '../utils/http.js';
+import { clean } from '../utils/format.js';
+
+const router = express.Router();
+
+const asNumbers = (m) => ({ ...m, qty_on_hand: Number(m.qty_on_hand), reorder_level: Number(m.reorder_level) });
+
+// GET /api/inventory/materials
+router.get('/materials', requireRole('admin', 'production'), asyncHandler(async (req, res) => {
+  const [rows] = await pool.query('SELECT material_id, material_name, unit, qty_on_hand, reorder_level FROM material ORDER BY material_name');
+  res.json(rows.map(asNumbers));
+}));
+
+// POST /api/inventory/materials  { material_name, unit, qty_on_hand, reorder_level }
+router.post('/materials', requireRole('admin'), asyncHandler(async (req, res) => {
+  const b = req.body || {};
+  const name = clean(b.material_name, 100);
+  if (!name) throw new HttpError(400, 'Material name is required.');
+  const qty = Number(b.qty_on_hand) || 0;
+  const reorder = Number(b.reorder_level) || 0;
+  if (qty < 0 || reorder < 0) throw new HttpError(400, 'Quantities cannot be negative.');
+  try {
+    await pool.query('INSERT INTO material (material_name, unit, qty_on_hand, reorder_level) VALUES (?, ?, ?, ?)', [
+      name,
+      clean(b.unit, 20) || 'pcs',
+      qty,
+      reorder,
+    ]);
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') throw new HttpError(409, 'A material with that name already exists.');
+    throw err;
+  }
+  res.status(201).json({ ok: true });
+}));
+
+// POST /api/inventory/stock-in  { material_id, qty_added, date_received, supplier }
+// The trigger trg_stock_in_ai adds qty_added to material.qty_on_hand.
+router.post('/stock-in', requireRole('admin'), asyncHandler(async (req, res) => {
+  const b = req.body || {};
+  const material_id = Number(b.material_id);
+  const qty = Number(b.qty_added);
+  if (!material_id) throw new HttpError(400, 'Choose a material.');
+  if (!(qty > 0)) throw new HttpError(400, 'Quantity must be greater than 0.');
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(b.date_received || '')) ? b.date_received : null;
+
+  const [[m]] = await pool.query('SELECT material_id FROM material WHERE material_id = ?', [material_id]);
+  if (!m) throw new HttpError(400, 'Choose a material.');
+
+  await pool.query('INSERT INTO stock_in (material_id, qty_added, date_received, supplier) VALUES (?, ?, COALESCE(?, CURDATE()), ?)', [
+    material_id,
+    qty,
+    date,
+    clean(b.supplier, 100),
+  ]);
+  res.status(201).json({ ok: true });
+}));
+
+// GET /api/inventory/stock-in  (history, newest first)
+router.get('/stock-in', requireRole('admin'), asyncHandler(async (req, res) => {
+  const [rows] = await pool.query(
+    `SELECT s.stock_in_id, s.material_id, s.qty_added, s.date_received, s.supplier, m.material_name
+       FROM stock_in s JOIN material m ON m.material_id = s.material_id
+      ORDER BY s.stock_in_id DESC`
+  );
+  res.json(rows.map((r) => ({ ...r, qty_added: Number(r.qty_added) })));
+}));
+
+// POST /api/inventory/usage  { order_id, material_id, qty_used }
+// The trigger trg_material_usage_ai subtracts qty_used from the stock.
+router.post('/usage', requireRole('admin', 'production'), asyncHandler(async (req, res) => {
+  const b = req.body || {};
+  const material_id = Number(b.material_id);
+  const order_id = Number(b.order_id);
+  const qty = Number(b.qty_used);
+  if (!material_id) throw new HttpError(400, 'Choose a material.');
+  if (!(qty > 0)) throw new HttpError(400, 'Quantity used must be greater than 0.');
+
+  const result = await withTransaction(async (conn) => {
+    const [[ord]] = await conn.query('SELECT order_id FROM customer_order WHERE order_id = ?', [order_id]);
+    if (!ord) throw new HttpError(400, 'Choose an order.');
+    const [[m]] = await conn.query('SELECT material_name, unit, qty_on_hand, reorder_level FROM material WHERE material_id = ? FOR UPDATE', [material_id]);
+    if (!m) throw new HttpError(400, 'Choose a material.');
+    if (qty > Number(m.qty_on_hand)) throw new HttpError(400, `Not enough stock. Only ${Number(m.qty_on_hand)} ${m.unit} on hand.`);
+
+    await conn.query('INSERT INTO material_usage (order_id, material_id, qty_used) VALUES (?, ?, ?)', [order_id, material_id, qty]);
+    const left = Number(m.qty_on_hand) - qty;
+    return { ok: true, low_stock: left <= Number(m.reorder_level), material: m.material_name };
+  });
+  res.status(201).json(result);
+}));
+
+export default router;
