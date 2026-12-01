@@ -18,7 +18,7 @@ import reportRoutes from './routes/reports.js';
 import userRoutes from './routes/users.js';
 import notificationRoutes from './routes/notifications.js';
 
-if (!config.jwtSecret || config.jwtSecret.startsWith('change-me')) {
+if (!process.env.VERCEL && (!config.jwtSecret || config.jwtSecret.startsWith('change-me'))) {
   console.error('\n  JWT_SECRET is not set. Open server/.env and set JWT_SECRET to a long random string.\n');
   process.exit(1);
 }
@@ -65,18 +65,22 @@ app.use('/api/notifications', authenticate, notificationRoutes);
 app.use(notFound);
 app.use(errorHandler);
 
-// Make sure the database is reachable before accepting requests, with a hint if it is not.
-try {
-  await pool.query('SELECT 1');
-} catch (err) {
-  console.error(`\n  Could not connect to the database "${config.db.database}" on ${config.db.host}:${config.db.port}.`);
-  console.error(`  (${err.code || err.message})`);
-  console.error('  1) Start MySQL/MariaDB (XAMPP Control Panel -> MySQL -> Start).');
-  console.error('  2) Import database/tj_garments.sql (phpMyAdmin -> Import) so the tj_garments database exists.');
-  console.error('  3) Check DB_USER / DB_PASSWORD / DB_NAME in server/.env.\n');
-  process.exit(1);
-}
+// In serverless environments, export the Express app. Locally, start the HTTP listener.
+export default app;
 
-app.listen(config.port, () => {
-  console.log(`TJ Garments API running at http://localhost:${config.port}/api  (database: ${config.db.database})`);
-});
+if (!process.env.VERCEL) {
+  try {
+    await pool.query('SELECT 1');
+  } catch (err) {
+    console.error(`\n  Could not connect to the database "${config.db.database}" on ${config.db.host}:${config.db.port}.`);
+    console.error(`  (${err.code || err.message})`);
+    console.error('  1) Start MySQL/MariaDB (XAMPP Control Panel -> MySQL -> Start).');
+    console.error('  2) Import database/tj_garments.sql (phpMyAdmin -> Import) so the tj_garments database exists.');
+    console.error('  3) Check DB_USER / DB_PASSWORD / DB_NAME in server/.env.\n');
+    process.exit(1);
+  }
+
+  app.listen(config.port, () => {
+    console.log(`TJ Garments API running at http://localhost:${config.port}/api  (database: ${config.db.database})`);
+  });
+}
