@@ -37,7 +37,7 @@ export default function NewOrder() {
   const warning = leadTimeWarning(form.due_date); // feature 2
   const total = itemsTotal(items, products);
   const down = Number(form.down_payment) || 0;
-  const downExceedsTotal = down > total;
+  const downExceedsTotal = total > 0 && down > total;
 
   const setDownPayment = (e) => {
     setForm((f) => ({ ...f, down_payment: e.target.value }));
@@ -133,7 +133,7 @@ export default function NewOrder() {
 
         <div className="actions" style={{ justifyContent: 'flex-end' }}>
           <Link className="btn ghost" to="/admin/orders">Cancel</Link>
-          <button className="btn orange" disabled={busy}>{busy ? 'Saving…' : 'Save order'}</button>
+          <button className="btn orange" disabled={busy || downExceedsTotal || down < 0}>{busy ? 'Saving…' : 'Save order'}</button>
         </div>
       </form>
     </>

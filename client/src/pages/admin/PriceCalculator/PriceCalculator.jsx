@@ -56,6 +56,7 @@ export default function PriceCalculator() {
   const total = summary.reduce((s, l) => s + l.subtotal, 0);
   const paidNum = Number(paid) || 0;
   const balance = Math.max(total - paidNum, 0);
+  const overpaid = total > 0 && paidNum > total;
   const status = total === 0 ? 'Unpaid' : balance === 0 ? 'Paid' : paidNum > 0 ? 'Partial' : 'Unpaid';
   const warning = leadTimeWarning(dueDate);
 
@@ -207,12 +208,12 @@ export default function PriceCalculator() {
             <label>Amount paid / down payment (₱)</label>
             <input className="input" type="number" min="0" value={paid} onChange={setPaidAmount} />
           </div>
-          {paidNum > total && <Alert type="error">The amount paid is more than the total.</Alert>}
+          {overpaid && <Alert type="error">The amount paid is more than the total.</Alert>}
           <div className="summary-line"><span>Payment</span><StatusBadge status={status} /></div>
           <div className="summary-line"><span className="bold">Balance</span><span className={`bold ${balance > 0 ? 'red-text' : 'green-text'}`} style={{ fontSize: 20 }}>{formatPeso(balance)}</span></div>
 
           <Alert type="error">{error}</Alert>
-          <button className="btn orange mt" style={{ width: '100%' }} onClick={save} disabled={busy || lines.length === 0}>{busy ? 'Saving…' : 'Save order'}</button>
+          <button className="btn orange mt" style={{ width: '100%' }} onClick={save} disabled={busy || lines.length === 0 || overpaid || paidNum < 0}>{busy ? 'Saving…' : 'Save order'}</button>
         </div>
       </div>
     </>
