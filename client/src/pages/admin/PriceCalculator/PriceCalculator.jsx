@@ -80,7 +80,6 @@ export default function PriceCalculator() {
     if (lines.length === 0) return setError('Add at least one product to the order.');
     if (!customerId) return setError('Choose the customer for this order.');
     if (!Number.isFinite(paidNum) || paidNum < 0) return setError('The amount paid cannot be negative.');
-    if (paidNum > total) return setError('The amount paid is more than the total.');
     setBusy(true);
     try {
       const res = await createOrder({

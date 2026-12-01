@@ -53,7 +53,6 @@ export default function NewOrder() {
     if (items.some((i) => sizesTotal(i) > 0 && sizesTotal(i) !== Number(i.quantity))) return setError('The sizes must add up to the number of pieces.');
     if (!form.due_date) return setError('Please set a due date.');
     if (!Number.isFinite(down) || down < 0) return setError('The amount paid cannot be negative.');
-    if (downExceedsTotal) return setError('The down payment is more than the order total.');
     setBusy(true);
     try {
       const res = await createOrder({ ...form, down_payment: down, customer_id: Number(form.customer_id), created_by: user.user_id, items: payload });
