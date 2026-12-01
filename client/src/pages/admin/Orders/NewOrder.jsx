@@ -37,6 +37,12 @@ export default function NewOrder() {
   const warning = leadTimeWarning(form.due_date); // feature 2
   const total = itemsTotal(items, products);
   const down = Number(form.down_payment) || 0;
+  const downExceedsTotal = down > total;
+
+  const setDownPayment = (e) => {
+    setForm((f) => ({ ...f, down_payment: e.target.value }));
+    setError('');
+  };
 
   const save = async (e) => {
     e.preventDefault();
@@ -46,10 +52,11 @@ export default function NewOrder() {
     if (payload.length === 0) return setError('Add at least one product with a quantity.');
     if (items.some((i) => sizesTotal(i) > 0 && sizesTotal(i) !== Number(i.quantity))) return setError('The sizes must add up to the number of pieces.');
     if (!form.due_date) return setError('Please set a due date.');
-    if (down > total) return setError('The down payment is more than the order total.');
+    if (!Number.isFinite(down) || down < 0) return setError('The amount paid cannot be negative.');
+    if (downExceedsTotal) return setError('The down payment is more than the order total.');
     setBusy(true);
     try {
-      const res = await createOrder({ ...form, customer_id: Number(form.customer_id), created_by: user.user_id, items: payload });
+      const res = await createOrder({ ...form, down_payment: down, customer_id: Number(form.customer_id), created_by: user.user_id, items: payload });
       navigate(`/admin/orders/${res.order_id}`);
     } catch (err) {
       setError(err.message);
@@ -112,7 +119,7 @@ export default function NewOrder() {
         <div className="card">
           <h3>3. Down payment (optional)</h3>
           <div className="form-grid">
-            <div className="field"><label>Amount paid (₱)</label><input className="input" type="number" min="0" value={form.down_payment} onChange={set('down_payment')} /></div>
+            <div className="field"><label>Amount paid (₱)</label><input className="input" type="number" min="0" value={form.down_payment} onChange={setDownPayment} /></div>
             <div className="field">
               <label>Method</label>
               <select className="input" value={form.payment_method} onChange={set('payment_method')}>
@@ -120,6 +127,7 @@ export default function NewOrder() {
               </select>
             </div>
           </div>
+          {downExceedsTotal && <Alert type="error">The down payment is more than the order total.</Alert>}
           <div className="total-line"><span>Balance after down payment</span><span className="amt">{formatPeso(Math.max(total - down, 0))}</span></div>
         </div>
 

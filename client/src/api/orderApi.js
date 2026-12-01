@@ -51,6 +51,11 @@ export async function createOrder(payload) {
         sizes: (it.sizes || []).filter((s) => Number(s.quantity) > 0),
       };
     });
+    const orderTotal = items.reduce((sum, item) => sum + item.subtotal, 0);
+    const downPayment = Number(payload.down_payment) || 0;
+    if (downPayment < 0) return fail('The amount paid cannot be negative.');
+    if (downPayment > orderTotal) return fail('The down payment is more than the order total.');
+
     db.orders.push({
       order_id,
       customer_id: Number(payload.customer_id),
@@ -66,13 +71,13 @@ export async function createOrder(payload) {
       reference_file: payload.reference_file || '',
       items,
     });
-    if (Number(payload.down_payment) > 0) {
+    if (downPayment > 0) {
       db.payments.push({
         payment_id: nextId('payment'),
         order_id,
         recorded_by: payload.created_by,
         payment_date: todayISO(),
-        amount: Number(payload.down_payment),
+        amount: downPayment,
         method: payload.payment_method || 'Cash',
         reference_no: '',
       });

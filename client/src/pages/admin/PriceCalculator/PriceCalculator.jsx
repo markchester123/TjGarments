@@ -59,7 +59,13 @@ export default function PriceCalculator() {
   const status = total === 0 ? 'Unpaid' : balance === 0 ? 'Paid' : paidNum > 0 ? 'Partial' : 'Unpaid';
   const warning = leadTimeWarning(dueDate);
 
+  const setPaidAmount = (e) => {
+    setPaid(e.target.value);
+    setError('');
+  };
+
   const addLine = () => {
+    setError('');
     if (!selected || !(Number(qty) > 0)) return;
     // same product again: add to the existing line so bulk pricing uses the combined quantity
     setLines((ls) => {
@@ -73,6 +79,7 @@ export default function PriceCalculator() {
     setError('');
     if (lines.length === 0) return setError('Add at least one product to the order.');
     if (!customerId) return setError('Choose the customer for this order.');
+    if (!Number.isFinite(paidNum) || paidNum < 0) return setError('The amount paid cannot be negative.');
     if (paidNum > total) return setError('The amount paid is more than the total.');
     setBusy(true);
     try {
@@ -198,8 +205,9 @@ export default function PriceCalculator() {
           <Alert type="warn">{warning}</Alert>
           <div className="field">
             <label>Amount paid / down payment (₱)</label>
-            <input className="input" type="number" min="0" value={paid} onChange={(e) => setPaid(e.target.value)} />
+            <input className="input" type="number" min="0" value={paid} onChange={setPaidAmount} />
           </div>
+          {paidNum > total && <Alert type="error">The amount paid is more than the total.</Alert>}
           <div className="summary-line"><span>Payment</span><StatusBadge status={status} /></div>
           <div className="summary-line"><span className="bold">Balance</span><span className={`bold ${balance > 0 ? 'red-text' : 'green-text'}`} style={{ fontSize: 20 }}>{formatPeso(balance)}</span></div>
 

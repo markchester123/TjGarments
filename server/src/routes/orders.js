@@ -74,6 +74,9 @@ router.post('/', requireRole('admin', 'staff', 'customer'), asyncHandler(async (
   const order_channel = isCustomer ? 'Online' : ORDER_CHANNELS.includes(b.order_channel) ? b.order_channel : 'Walk-in';
   const payment_terms = isCustomer ? 'Cash' : PAYMENT_TERMS.includes(b.payment_terms) ? b.payment_terms : 'Cash';
   const down = isCustomer ? 0 : Number(b.down_payment) || 0;
+  if (!isCustomer && (!Number.isFinite(down) || down < 0)) {
+    throw new HttpError(400, 'The amount paid cannot be negative.');
+  }
   const payment_method = PAYMENT_METHODS.includes(b.payment_method) ? b.payment_method : 'Cash';
 
   const items = b.items.map((it) => {

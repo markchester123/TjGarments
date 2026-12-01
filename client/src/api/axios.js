@@ -6,7 +6,7 @@ import axios from 'axios';
 export const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
 
 const http = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
+  baseURL: import.meta.env.VITE_API_URL || '/api',
 });
 
 // Attach the login token to every request
