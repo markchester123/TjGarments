@@ -127,7 +127,6 @@ export default function NewOrder() {
               </select>
             </div>
           </div>
-          {downExceedsTotal && <Alert type="error">The down payment is more than the order total.</Alert>}
           <div className="total-line"><span>Balance after down payment</span><span className="amt">{formatPeso(Math.max(total - down, 0))}</span></div>
         </div>
 
