@@ -107,10 +107,18 @@ router.post('/', requireRole('admin', 'staff', 'customer'), asyncHandler(async (
     for (const it of items) {
       const [[product]] = await conn.query('SELECT product_id FROM product WHERE product_id = ? AND is_active = 1', [it.product_id]);
       if (!product) throw new HttpError(400, 'One of the products is no longer available.');
-      // unit_price 0 = "look it up in the price list" (see trigger trg_order_item_bi)
+
+      const [tiers] = await conn.query(
+        'SELECT unit_price FROM price_list WHERE product_id = ? AND min_qty <= ? ORDER BY min_qty DESC LIMIT 1',
+        [it.product_id, it.quantity]
+      );
+      if (tiers.length === 0) throw new HttpError(400, 'No price is configured for one of the products.');
+      const unitPrice = Number(tiers[0].unit_price);
+      const subtotal = unitPrice * it.quantity;
+
       const [i] = await conn.query(
-        'INSERT INTO order_item (order_id, product_id, quantity, unit_price, subtotal) VALUES (?, ?, ?, 0, 0)',
-        [o.insertId, it.product_id, it.quantity]
+        'INSERT INTO order_item (order_id, product_id, quantity, unit_price, subtotal) VALUES (?, ?, ?, ?, ?)',
+        [o.insertId, it.product_id, it.quantity, unitPrice, subtotal]
       );
       for (const s of it.sizes) {
         await conn.query('INSERT INTO item_size (item_id, size_label, quantity) VALUES (?, ?, ?)', [i.insertId, s.size_label, s.quantity]);
@@ -118,13 +126,17 @@ router.post('/', requireRole('admin', 'staff', 'customer'), asyncHandler(async (
     }
 
     if (down > 0) {
-      const [[t]] = await conn.query('SELECT total_amount FROM customer_order WHERE order_id = ?', [o.insertId]);
+      const [[t]] = await conn.query(
+        'SELECT COALESCE(SUM(subtotal), 0) AS total_amount FROM order_item WHERE order_id = ?',
+        [o.insertId]
+      );
       if (down > Number(t.total_amount)) throw new HttpError(400, 'The down payment is more than the order total.');
       await conn.query(
         'INSERT INTO payment (order_id, recorded_by, payment_date, amount, method) VALUES (?, ?, CURDATE(), ?, ?)',
         [o.insertId, req.user.user_id, down, payment_method]
       );
     }
+
     return o.insertId;
   });
 
@@ -173,7 +185,8 @@ router.patch('/:id/release', requireRole('admin', 'staff'), asyncHandler(async (
     if (o.status !== 'Completed') throw new HttpError(400, 'Only orders that are Ready can be released.');
 
     const [[t]] = await conn.query(
-      `SELECT o.total_amount, COALESCE((SELECT SUM(amount) FROM payment WHERE order_id = o.order_id), 0) AS paid
+      `SELECT COALESCE((SELECT SUM(subtotal) FROM order_item WHERE order_id = o.order_id), 0) AS total_amount,
+              COALESCE((SELECT SUM(amount) FROM payment WHERE order_id = o.order_id), 0) AS paid
          FROM customer_order o WHERE o.order_id = ?`,
       [id]
     );

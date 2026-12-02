@@ -33,11 +33,15 @@ router.post('/', requireRole('admin', 'staff'), asyncHandler(async (req, res) =>
   const date = /^\d{4}-\d{2}-\d{2}$/.test(String(b.payment_date || '')) ? b.payment_date : null;
 
   await withTransaction(async (conn) => {
-    // lock the order so two payments recorded at once can't overpay it
-    const [[o]] = await conn.query('SELECT order_id, total_amount FROM customer_order WHERE order_id = ? FOR UPDATE', [order_id]);
+    const [[o]] = await conn.query('SELECT order_id FROM customer_order WHERE order_id = ? FOR UPDATE', [order_id]);
     if (!o) throw new HttpError(400, 'Choose an order.');
+
+    const [[totalRow]] = await conn.query(
+      'SELECT COALESCE(SUM(subtotal), 0) AS total_amount FROM order_item WHERE order_id = ?',
+      [order_id]
+    );
     const [[sum]] = await conn.query('SELECT COALESCE(SUM(amount), 0) AS paid FROM payment WHERE order_id = ?', [order_id]);
-    const balance = Math.max(Number(o.total_amount) - Number(sum.paid), 0);
+    const balance = Math.max(Number(totalRow.total_amount) - Number(sum.paid), 0);
     if (amount > balance) throw new HttpError(400, `Amount is more than the remaining balance (₱${balance.toLocaleString()}).`);
 
     await conn.query(
