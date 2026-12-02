@@ -116,7 +116,7 @@ router.post('/orders/:id/transfer', requireRole('production'), asyncHandler(asyn
       await conn.query('INSERT INTO notification (customer_id, order_id, message) VALUES (?, ?, ?)', [
         o.customer_id,
         orderId,
-        `Your order TJ-${String(orderId).padStart(3, '0')} is ready for pickup.`,
+        `Your order TJ-${String(orderId % 1000).padStart(3, '0')} is ready for pickup.`,
       ]);
     } else if (o.status === 'Pending') {
       await conn.query("UPDATE customer_order SET status = 'In Progress' WHERE order_id = ?", [orderId]);

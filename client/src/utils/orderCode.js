@@ -1,8 +1,7 @@
-// Display code for an order: 1042 -> "TJ-1042", 1 -> "TJ-001"
+// Display code for an order: 360003 -> "TJ-003", 1042 -> "TJ-042"
 export function orderCode(orderId) {
   const numericId = Number(orderId);
-  const displayId = Number.isFinite(numericId) && numericId > 0
-    ? String(numericId).padStart(3, '0')
-    : String(orderId);
+  if (!Number.isFinite(numericId) || numericId <= 0) return `TJ-${String(orderId)}`;
+  const displayId = String(numericId % 1000).padStart(3, '0');
   return `TJ-${displayId}`;
 }
