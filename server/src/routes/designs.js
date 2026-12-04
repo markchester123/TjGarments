@@ -1,7 +1,6 @@
 import express from 'express';
 import { put, del } from '@vercel/blob';
 import { pool, withTransaction } from '../db.js';
-import { requireRole } from '../middleware/auth.js';
 import { HttpError, asyncHandler } from '../utils/http.js';
 import { loadDesigns } from '../utils/designs.js';
 import { baseUrl, checkUpload, randomTag, removeUpload, safeFileName, saveUpload, uploadMemory } from '../utils/files.js';
@@ -65,7 +64,11 @@ router.post('/', requireRole('admin', 'staff', 'production'), uploadMemory.singl
 
 // PATCH /api/designs/:id/review  { approval_status: 'Approved' | 'Revision Requested' }
 // Only the customer who owns the order may review the currently uploaded layout.
-router.patch('/:id/review', requireRole('customer'), asyncHandler(async (req, res) => {
+router.patch('/:id/review', asyncHandler(async (req, res) => {
+  if (!req.user.customer_id) {
+    throw new HttpError(403, 'Only customers can review layouts.');
+  }
+
   const status = req.body?.approval_status;
   if (!['Approved', 'Revision Requested'].includes(status)) {
     throw new HttpError(400, 'Choose Approved or Revision Requested.');
@@ -85,7 +88,7 @@ router.patch('/:id/review', requireRole('customer'), asyncHandler(async (req, re
         WHERE d.design_id = ? FOR UPDATE`,
       [designId]
     );
-    if (!d || d.customer_id !== req.user.customer_id) throw new HttpError(404, 'Design not found.');
+    if (!d || Number(d.customer_id) !== Number(req.user.customer_id)) throw new HttpError(404, 'Design not found.');
     if (d.approval_status !== 'Pending') {
       throw new HttpError(409, `Layout v${d.version_no} has already been reviewed.`);
     }

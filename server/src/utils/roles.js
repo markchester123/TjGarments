@@ -10,10 +10,10 @@ const API_TO_DB = Object.fromEntries(Object.entries(DB_TO_API).map(([db, api]) =
 
 export const toApiRole = (dbRole) => {
   const key = String(dbRole || '').trim().toLowerCase();
-  if (key === 'admin') return 'admin';
-  if (key === 'staff') return 'staff';
-  if (key === 'production staff' || key === 'production') return 'production';
-  if (key === 'customer') return 'customer';
+  if (key.includes('admin')) return 'admin';
+  if (key.includes('production')) return 'production';
+  if (key.includes('staff')) return 'staff';
+  if (key.includes('customer') || key.includes('client')) return 'customer';
   return 'customer';
 };
 export const toDbRole = (apiRole) => API_TO_DB[apiRole] || null;
