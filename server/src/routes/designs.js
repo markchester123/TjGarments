@@ -1,6 +1,7 @@
 import express from 'express';
 import { put, del } from '@vercel/blob';
 import { pool, withTransaction } from '../db.js';
+import { requireRole } from '../middleware/auth.js';
 import { HttpError, asyncHandler } from '../utils/http.js';
 import { loadDesigns } from '../utils/designs.js';
 import { baseUrl, checkUpload, randomTag, removeUpload, safeFileName, saveUpload, uploadMemory } from '../utils/files.js';
