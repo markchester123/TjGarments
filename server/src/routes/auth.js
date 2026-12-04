@@ -7,6 +7,7 @@ import { HttpError, asyncHandler } from '../utils/http.js';
 import { toApiRole } from '../utils/roles.js';
 import { clean } from '../utils/format.js';
 import { CUSTOMER_TYPES } from '../utils/constants.js';
+import { authenticate } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -81,6 +82,71 @@ router.post('/register', asyncHandler(async (req, res) => {
 
   const [rows] = await pool.query(`${USER_SQL} WHERE u.user_id = ?`, [userId]);
   res.status(201).json({ user: publicUser(rows[0]), token: signToken(userId) });
+}));
+
+// PATCH /api/auth/update  { firstname, lastname, username, password, department_id }
+// Updates the user's own account information.
+router.patch('/update', authenticate, asyncHandler(async (req, res) => {
+  const userId = req.user.user_id;
+  const b = req.body || {};
+  const firstname = clean(b.firstname, 50);
+  const lastname = clean(b.lastname, 50) || '';
+  const username = clean(b.username, 50);
+  const password = String(b.password || '');
+  const department_id = b.department_id ? Number(b.department_id) : null;
+
+  if (!firstname) throw new HttpError(400, 'First name is required.');
+  if (!username) throw new HttpError(400, 'Username is required.');
+  if (password && password.length < 6) throw new HttpError(400, 'Password must be at least 6 characters.');
+
+  const hash = password ? await bcrypt.hash(password, 10) : null;
+  const updates = ['firstname = ?', 'lastname = ?', 'username = ?'];
+  const params = [firstname, lastname, username];
+  if (hash) {
+    updates.push('password = ?');
+    params.push(hash);
+  }
+  if (department_id !== null) {
+    updates.push('department_id = ?');
+    params.push(department_id);
+  }
+  params.push(userId);
+
+  await pool.query(`UPDATE users SET ${updates.join(', ')} WHERE user_id = ?`, params);
+
+  const [rows] = await pool.query(`${USER_SQL} WHERE u.user_id = ?`, [userId]);
+  res.json({ user: publicUser(rows[0]), token: signToken(userId) });
+}));
+
+// PATCH /api/auth/account  { firstname, lastname, username, password }
+// Updates the logged-in user's account information (live API).
+router.patch('/account', authenticate, asyncHandler(async (req, res) => {
+  const firstname = clean(req.body?.firstname, 50);
+  const lastname = clean(req.body?.lastname, 50) || '';
+  const username = clean(req.body?.username, 50);
+  const password = String(req.body?.password || '').trim();
+
+  if (!firstname) throw new HttpError(400, 'First name is required.');
+  if (!username) throw new HttpError(400, 'Username is required.');
+  if (password && password.length < 6) throw new HttpError(400, 'Password must be at least 6 characters.');
+
+  const fields = ['firstname = ?', 'lastname = ?', 'username = ?'];
+  const params = [firstname, lastname, username];
+  if (password) {
+    fields.push('password = ?');
+    params.push(await bcrypt.hash(password, 10));
+  }
+  params.push(req.user.user_id);
+
+  try {
+    await pool.query(`UPDATE users SET ${fields.join(', ')} WHERE user_id = ?`, params);
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') throw new HttpError(409, 'Username is already taken.');
+    throw err;
+  }
+
+  const [rows] = await pool.query(`${USER_SQL} WHERE u.user_id = ?`, [req.user.user_id]);
+  res.json({ user: publicUser(rows[0]) });
 }));
 
 export default router;

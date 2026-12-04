@@ -40,8 +40,7 @@ export default function Login() {
     <div className="auth-page">
       <div className="auth-card">
         <div className="auth-brand">
-          <div className="brand-name">TJ<span>GARMENTS</span></div>
-          <div className="brand-tag">Pioneer in Making Quality Shirts</div>
+          <img className="auth-logo" src="/tj-garments-logo.svg" alt="TJ Garments" />
         </div>
         <h2 style={{ marginBottom: 14 }}>Sign in</h2>
         <Alert type="error">{error}</Alert>

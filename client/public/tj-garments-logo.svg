@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="620" viewBox="0 0 720 620">
+  <defs>
+    <linearGradient id="blueRing" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123a86"/><stop offset="1" stop-color="#26b6ec"/>
+    </linearGradient>
+  </defs>
+  <circle cx="360" cy="280" r="250" fill="#fff" stroke="url(#blueRing)" stroke-width="18"/>
+  <path d="M360 30a250 250 0 0 1 223 136l-55-28c-55 5-93-10-126-48l-42-60z" fill="#1688d2" opacity=".8"/>
+  <path d="M150 420c47-18 94-72 111-132 18-63 43-102 92-137l-55-76c-107 38-188 139-188 254 0 34 6 65 17 94z" fill="#1a65bd" opacity=".95"/>
+  <path d="M360 510c88-55 166-137 210-236l70 13c-28 159-142 274-280 223z" fill="#168de0" opacity=".95"/>
+  <path d="M420 168l18 48 51 5-39 32 12 50-42-26-42 26 12-50-39-32 51-5z" fill="#1688d2"/>
+  <path d="M345 260l14 37 40 4-30 25 9 39-33-21-33 21 9-39-30-25 40-4z" fill="#1769bc"/>
+  <path d="M270 360l12 32 34 3-26 22 8 33-28-18-29 18 8-33-26-22 34-3z" fill="#1769bc"/>
+  <path d="M202 407l10 27 29 3-22 19 7 28-24-15-24 15 7-28-22-19 29-3z" fill="#1769bc"/>
+  <path d="M145 442l8 22 24 2-18 16 6 23-20-12-20 12 6-23-18-16 24-2z" fill="#1769bc"/>
+  <text x="360" y="570" text-anchor="middle" font-family="Impact,Arial Black,sans-serif" font-size="92" font-weight="900" letter-spacing="-3">
+    <tspan fill="#1b2f6a">TJ</tspan><tspan fill="#e21d2f">GAR</tspan><tspan fill="#f2b400">MENTS</tspan>
+  </text>
+  <text x="360" y="608" text-anchor="middle" font-family="Arial,sans-serif" font-size="29" font-weight="700" fill="#111827">pioneer in making quality shirts</text>
+</svg>

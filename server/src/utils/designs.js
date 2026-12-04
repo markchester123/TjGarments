@@ -43,7 +43,9 @@ export async function loadDesigns(db, { where = '1=1', params = [], baseUrl = ''
       uploaded_by_name: r.uploaded_by_name || '—',
       file_path: r.file_path,
       file_name: displayFileName(r.file_path),
-      file_url: r.file_path ? `${baseUrl}/${r.file_path}` : null,
+      file_url: r.file_path
+        ? (/^https?:\/\//i.test(r.file_path) ? r.file_path : `${baseUrl}/${r.file_path}`)
+        : null,
       file_type: mimeFromName(r.file_path),
       version_no: r.version_no,
       approval_status: r.approval_status,

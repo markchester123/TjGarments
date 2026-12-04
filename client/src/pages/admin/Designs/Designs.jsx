@@ -30,6 +30,10 @@ export default function Designs() {
   const upload = async () => {
     setModalError('');
     if (!orderId) return setModalError('Choose the order this layout is for.');
+    if (!file) return setModalError('Choose a layout file to upload.');
+    const allowed = /\.(png|jpe?g|gif|webp|pdf)$/i.test(file.name);
+    if (!allowed) return setModalError('Choose an image (PNG, JPG, GIF, or WebP) or PDF file.');
+    if (file.size > 15 * 1024 * 1024) return setModalError('That file is too large. Choose a file smaller than 15 MB.');
     setBusy(true);
     try {
       await uploadDesign({ order_id: Number(orderId), file, uploaded_by: user.user_id });

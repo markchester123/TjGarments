@@ -17,6 +17,7 @@ export default function DesignApproval() {
   const { data: designs, loading, error, reload } = useFetch(() => getDesigns({ customer_id: user.customer_id }), []);
   const [msg, setMsg] = useState({ type: '', text: '' });
   const [viewing, setViewing] = useState(null);
+  const [reviewingId, setReviewingId] = useState(null);
 
   if (loading || error) return <Loader loading={loading} error={error} />;
 
@@ -24,15 +25,20 @@ export default function DesignApproval() {
   const history = designs.filter((d) => d.approval_status !== 'Pending');
 
   const review = async (d, status) => {
+    if (reviewingId) return;
+    setReviewingId(d.design_id);
+    setMsg({ type: '', text: '' });
     try {
       await reviewDesign(d.design_id, status);
       setMsg({
         type: 'success',
         text: status === 'Approved' ? `Thank you! Layout for ${orderCode(d.order_id)} is approved and production can continue.` : 'We received your request. Our layout artist will send a new version.',
       });
-      reload();
+      await reload();
     } catch (err) {
       setMsg({ type: 'error', text: err.message });
+    } finally {
+      setReviewingId(null);
     }
   };
 
@@ -52,8 +58,8 @@ export default function DesignApproval() {
             </div>
             <div className="actions">
               <button className="btn ghost" onClick={() => setViewing(d)}>View</button>
-              <button className="btn ghost" onClick={() => review(d, 'Revision Requested')}>Request changes</button>
-              <button className="btn green" onClick={() => review(d, 'Approved')}>Approve layout</button>
+              <button className="btn ghost" onClick={() => review(d, 'Revision Requested')} disabled={reviewingId === d.design_id}>{reviewingId === d.design_id ? 'Sending…' : 'Request changes'}</button>
+              <button className="btn green" onClick={() => review(d, 'Approved')} disabled={reviewingId === d.design_id}>{reviewingId === d.design_id ? 'Saving…' : 'Approve layout'}</button>
             </div>
           </div>
         </div>
@@ -85,8 +91,8 @@ export default function DesignApproval() {
           footer={
             viewing.approval_status === 'Pending' ? (
               <>
-                <button className="btn ghost" onClick={() => { review(viewing, 'Revision Requested'); setViewing(null); }}>Request changes</button>
-                <button className="btn green" onClick={() => { review(viewing, 'Approved'); setViewing(null); }}>Approve layout</button>
+                <button className="btn ghost" onClick={() => { review(viewing, 'Revision Requested'); setViewing(null); }} disabled={reviewingId === viewing.design_id}>Request changes</button>
+                <button className="btn green" onClick={() => { review(viewing, 'Approved'); setViewing(null); }} disabled={reviewingId === viewing.design_id}>Approve layout</button>
               </>
             ) : undefined
           }

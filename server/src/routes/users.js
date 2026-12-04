@@ -72,4 +72,38 @@ router.patch('/:id/active', asyncHandler(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// PATCH /api/users/:id/profile  { firstname, lastname, username, password }
+router.patch('/:id/profile', asyncHandler(async (req, res) => {
+  const id = Number(req.params.id);
+  const firstname = clean(req.body?.firstname, 50);
+  const lastname = clean(req.body?.lastname, 50) || '';
+  const username = clean(req.body?.username, 50);
+  const password = String(req.body?.password || '').trim();
+
+  if (!firstname) throw new HttpError(400, 'First name is required.');
+  if (!username) throw new HttpError(400, 'Username is required.');
+  if (password && password.length < 6) throw new HttpError(400, 'Password must be at least 6 characters.');
+
+  const [[exists]] = await pool.query('SELECT user_id FROM users WHERE user_id = ?', [id]);
+  if (!exists) throw new HttpError(404, 'User not found.');
+
+  const fields = ['firstname = ?', 'lastname = ?', 'username = ?'];
+  const params = [firstname, lastname, username];
+  if (password) {
+    fields.push('password = ?');
+    params.push(await bcrypt.hash(password, 10));
+  }
+  params.push(id);
+
+  try {
+    await pool.query(`UPDATE users SET ${fields.join(', ')} WHERE user_id = ?`, params);
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') throw new HttpError(409, 'Username is already taken.');
+    throw err;
+  }
+
+  const [rows] = await pool.query(`${USER_SQL} WHERE u.user_id = ?`, [id]);
+  res.json(publicUser(rows[0]));
+}));
+
 export default router;

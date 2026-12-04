@@ -36,6 +36,12 @@ export async function uploadDesign({ order_id, file, uploaded_by }) {
   if (USE_MOCK) {
     if (!file) return fail('Choose a layout file to upload.');
     const version_no = db.designs.filter((d) => d.order_id === Number(order_id)).length + 1;
+    db.designs
+      .filter((d) => d.order_id === Number(order_id) && d.approval_status === 'Pending')
+      .forEach((d) => {
+        d.approval_status = 'Revision Requested';
+        d.approved_date = null;
+      });
     db.designs.push({
       design_id: nextId('design'),
       order_id: Number(order_id),
@@ -62,6 +68,15 @@ export async function reviewDesign(design_id, approval_status) {
   if (USE_MOCK) {
     const d = db.designs.find((x) => x.design_id === design_id);
     if (!d) return fail('Design not found.');
+    if (d.approval_status !== 'Pending') return fail('This layout has already been reviewed.');
+    if (!['Approved', 'Revision Requested'].includes(approval_status)) return fail('Choose Approved or Revision Requested.');
+
+    const order = db.orders.find((o) => o.order_id === d.order_id);
+    const currentUser = db.users.find((u) => u.username === 'customer');
+    if (!order || order.customer_id !== currentUser?.customer_id) return fail('Design not found.');
+
+    const latestVersion = Math.max(...db.designs.filter((x) => x.order_id === d.order_id).map((x) => x.version_no));
+    if (d.version_no !== latestVersion) return fail('Please review the newest layout version instead.');
     d.approval_status = approval_status;
     d.approved_date = approval_status === 'Approved' ? todayISO() : null;
     return delay({ ok: true });

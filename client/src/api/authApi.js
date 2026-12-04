@@ -44,3 +44,20 @@ export async function registerCustomer(data) {
   }
   return http.post('/auth/register', data).then((r) => r.data);
 }
+
+// PATCH /api/auth/account  ->  { user }
+export async function updateAccount(data) {
+  if (USE_MOCK) {
+    const taken = db.users.find((x) => x.username === data.username && x.user_id !== data.user_id);
+    if (taken) return fail('Username is already taken.');
+    const mine = db.users.find((x) => x.user_id === data.user_id);
+    if (!mine) return fail('Account not found.');
+    mine.firstname = data.firstname;
+    mine.lastname = data.lastname;
+    mine.username = data.username;
+    if (data.password) mine.password = data.password;
+    const { password: _pw, ...safe } = mine;
+    return delay({ user: safe });
+  }
+  return http.patch('/auth/account', data).then((r) => r.data);
+}

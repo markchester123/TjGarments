@@ -10,8 +10,7 @@ export default function Sidebar({ open, onNavigate }) {
   return (
     <aside className={`sidebar ${open ? 'open' : ''}`}>
       <div className="brand">
-        <div className="brand-name">TJ<span>GARMENTS</span></div>
-        <div className="brand-tag">Pioneer in Making Quality Shirts</div>
+        <img className="system-logo" src="/tj-garments-logo.svg" alt="TJ Garments" />
       </div>
       <nav className="nav">
         {links.map((l) => (

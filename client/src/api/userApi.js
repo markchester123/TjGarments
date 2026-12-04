@@ -37,3 +37,19 @@ export async function setUserActive(id, is_active) {
   }
   return http.patch(`/users/${id}/active`, { is_active }).then((r) => r.data);
 }
+
+// PATCH /api/users/:id/profile
+export async function updateUserProfile(id, data) {
+  if (USE_MOCK) {
+    const taken = db.users.find((x) => x.username === data.username && x.user_id !== id);
+    if (taken) return fail('Username is already taken.');
+    const u = db.users.find((x) => x.user_id === id);
+    if (!u) return fail('User not found.');
+    u.firstname = data.firstname;
+    u.lastname = data.lastname;
+    u.username = data.username;
+    if (data.password) u.password = data.password;
+    return delay(strip(u));
+  }
+  return http.patch(`/users/${id}/profile`, data).then((r) => r.data);
+}

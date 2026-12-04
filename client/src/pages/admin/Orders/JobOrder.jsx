@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router-dom';
+import { useState } from 'react';
 import useFetch from '../../../hooks/useFetch';
 import useAuth from '../../../hooks/useAuth';
 import { getOrder } from '../../../api/orderApi';
@@ -12,6 +13,9 @@ export default function JobOrder() {
   const { id } = useParams();
   const { user } = useAuth();
   const { data: o, loading, error } = useFetch(() => getOrder(id), [id]);
+  const [preparedBy, setPreparedBy] = useState('');
+  const [layoutProduction, setLayoutProduction] = useState('');
+  const [qualityControl, setQualityControl] = useState('');
   if (loading || error) return <Loader loading={loading} error={error} />;
 
   const latest = [...o.designs].sort((a, b) => b.version_no - a.version_no)[0];
@@ -29,6 +33,15 @@ export default function JobOrder() {
         <h2>TJ GARMENTS</h2>
         <div style={{ textAlign: 'center', fontSize: 12 }} className="muted">Purok Almasiga, Sison Subdivision, Magugpo South, Tagum City, Davao del Norte</div>
         <h3 style={{ textAlign: 'center', margin: '12px 0' }}>JOB ORDER — {orderCode(o.order_id)}</h3>
+
+        {layoutImage && (
+          <div className="jo-layout-top">
+            <div className="jo-layout-heading"><b>Layout / design:</b> v{latest.version_no} ({latest.approval_status})</div>
+            <figure>
+              <img src={latest.file_url} alt="Approved layout" />
+            </figure>
+          </div>
+        )}
 
         <div className="row">
           <div><b>Customer:</b> {o.customer_name}</div>
@@ -55,33 +68,34 @@ export default function JobOrder() {
 
         <div className="row">
           <div style={{ gridColumn: '1 / -1' }}><b>Notes / specs:</b> {o.notes || '—'}</div>
-          <div><b>Layout / design:</b> {latest ? `v${latest.version_no} (${latest.approval_status})` : 'Not yet uploaded'}</div>
+          {!layoutImage && <div><b>Layout / design:</b> {latest ? `v${latest.version_no} (${latest.approval_status})` : 'Not yet uploaded'}</div>}
         </div>
 
-        {/* pictures printed on the job order: the customer's reference image and the layout */}
-        {(layoutImage || refImage) ? (
+        {/* Pictures that are not the layout remain in the lower details area. */}
+        {refImage ? (
           <div className="jo-images">
-            {refImage && (
-              <figure>
-                <img src={o.reference_url} alt="Customer reference design" />
-                <figcaption>Customer reference design</figcaption>
-              </figure>
-            )}
-            {layoutImage && (
-              <figure>
-                <img src={latest.file_url} alt="Layout" />
-                <figcaption>Layout v{latest.version_no} ({latest.approval_status})</figcaption>
-              </figure>
-            )}
+            <figure>
+              <img src={o.reference_url} alt="Customer reference design" />
+              <figcaption>Customer reference design</figcaption>
+            </figure>
           </div>
         ) : (
           o.reference_file && <div className="muted" style={{ fontSize: 12 }}>Reference file: {o.reference_file}</div>
         )}
 
         <div className="sign">
-          <div>Prepared by</div>
-          <div>Layout / Production</div>
-          <div>Quality Control</div>
+          <div>
+            <input className="jo-sign-input" value={preparedBy} onChange={(e) => setPreparedBy(e.target.value)} aria-label="Prepared by" />
+            <div className="jo-sign-label">Prepared by</div>
+          </div>
+          <div>
+            <input className="jo-sign-input" value={layoutProduction} onChange={(e) => setLayoutProduction(e.target.value)} aria-label="Layout / Production" />
+            <div className="jo-sign-label">Layout / Production</div>
+          </div>
+          <div>
+            <input className="jo-sign-input" value={qualityControl} onChange={(e) => setQualityControl(e.target.value)} aria-label="Quality Control" />
+            <div className="jo-sign-label">Quality Control</div>
+          </div>
         </div>
         <div className="muted" style={{ fontSize: 11, marginTop: 16 }}>Printed by {user.firstname} {user.lastname}</div>
       </div>

@@ -1,4 +1,5 @@
 import express from 'express';
+import { put, del } from '@vercel/blob';
 import { pool, withTransaction } from '../db.js';
 import { requireRole } from '../middleware/auth.js';
 import { HttpError, asyncHandler } from '../utils/http.js';
@@ -38,14 +39,24 @@ router.post('/', requireRole('admin', 'staff', 'production'), uploadMemory.singl
 
     const [[v]] = await conn.query('SELECT COALESCE(MAX(version_no), 0) + 1 AS next_version FROM design WHERE order_id = ?', [order_id]);
     const name = `order${order_id}_v${v.next_version}_${randomTag()}_${safeFileName(file.originalname)}`;
-    const rel = await saveUpload('designs', name, file.buffer);
+    let rel;
+    if (process.env.BLOB_READ_WRITE_TOKEN) {
+      const blob = await put(`designs/${name}`, file.buffer, {
+        access: 'public',
+        addRandomSuffix: false,
+      });
+      rel = blob.url;
+    } else {
+      rel = await saveUpload('designs', name, file.buffer);
+    }
     try {
       await conn.query(
         "INSERT INTO design (order_id, uploaded_by, file_path, version_no, approval_status) VALUES (?, ?, ?, ?, 'Pending')",
         [order_id, req.user.user_id, rel, v.next_version]
       );
     } catch (err) {
-      await removeUpload(rel);
+      if (process.env.BLOB_READ_WRITE_TOKEN) await del(rel);
+      else await removeUpload(rel);
       throw err;
     }
   });
@@ -53,18 +64,53 @@ router.post('/', requireRole('admin', 'staff', 'production'), uploadMemory.singl
 }));
 
 // PATCH /api/designs/:id/review  { approval_status: 'Approved' | 'Revision Requested' }
-// Only the customer who owns the order. The database trigger saves / clears approved_date.
+// Only the customer who owns the order may review the currently uploaded layout.
 router.patch('/:id/review', requireRole('customer'), asyncHandler(async (req, res) => {
   const status = req.body?.approval_status;
-  if (!['Approved', 'Revision Requested'].includes(status)) throw new HttpError(400, 'Choose Approved or Revision Requested.');
+  if (!['Approved', 'Revision Requested'].includes(status)) {
+    throw new HttpError(400, 'Choose Approved or Revision Requested.');
+  }
 
-  const [[d]] = await pool.query(
-    'SELECT d.design_id, o.customer_id FROM design d JOIN customer_order o ON o.order_id = d.order_id WHERE d.design_id = ?',
-    [Number(req.params.id)]
-  );
-  if (!d || d.customer_id !== req.user.customer_id) throw new HttpError(404, 'Design not found.');
+  const designId = Number(req.params.id);
+  if (!Number.isInteger(designId) || designId <= 0) {
+    throw new HttpError(404, 'Design not found.');
+  }
 
-  await pool.query('UPDATE design SET approval_status = ? WHERE design_id = ?', [status, d.design_id]);
+  await withTransaction(async (conn) => {
+    const [[d]] = await conn.query(
+      `SELECT d.design_id, d.order_id, d.approval_status, d.version_no,
+              o.customer_id
+         FROM design d
+         JOIN customer_order o ON o.order_id = d.order_id
+        WHERE d.design_id = ? FOR UPDATE`,
+      [designId]
+    );
+    if (!d || d.customer_id !== req.user.customer_id) throw new HttpError(404, 'Design not found.');
+    if (d.approval_status !== 'Pending') {
+      throw new HttpError(409, `Layout v${d.version_no} has already been reviewed.`);
+    }
+
+    const [[latest]] = await conn.query(
+      'SELECT MAX(version_no) AS latest_version FROM design WHERE order_id = ?',
+      [d.order_id]
+    );
+    if (!latest || d.version_no !== latest.latest_version) {
+      throw new HttpError(409, 'Please review the newest layout version instead.');
+    }
+
+    if (status === 'Approved') {
+      await conn.query(
+        "UPDATE design SET approval_status = 'Approved', approved_date = CURDATE() WHERE design_id = ?",
+        [designId]
+      );
+    } else {
+      await conn.query(
+        "UPDATE design SET approval_status = 'Revision Requested', approved_date = NULL WHERE design_id = ?",
+        [designId]
+      );
+    }
+  });
+
   res.json({ ok: true });
 }));
 

@@ -47,7 +47,16 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
-  const value = useMemo(() => ({ user, login, register, logout }), [user, login, register, logout]);
+  const updateSessionUser = useCallback((updatedUser) => {
+    try {
+      localStorage.setItem('tj_user', JSON.stringify(updatedUser));
+    } catch {
+      /* storage blocked */
+    }
+    setUser(updatedUser);
+  }, []);
+
+  const value = useMemo(() => ({ user, login, register, logout, updateSessionUser }), [user, login, register, logout, updateSessionUser]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
