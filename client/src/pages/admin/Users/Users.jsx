@@ -1,20 +1,19 @@
 import { useState } from 'react';
 import useFetch from '../../../hooks/useFetch';
 import useAuth from '../../../hooks/useAuth';
-import { getUsers, getDepartments, createUser, setUserActive } from '../../../api/userApi';
+import { getUsers, createUser, setUserActive } from '../../../api/userApi';
 import PageHeader from '../../../components/common/PageHeader';
 import Modal from '../../../components/common/Modal';
 import Alert from '../../../components/common/Alert';
 import Loader from '../../../components/common/Loader';
 import { ROLE_LABELS } from '../../../utils/constants';
 
-const EMPTY = { firstname: '', lastname: '', username: '', password: '', role: 'staff', department: '' };
+const EMPTY = { firstname: '', lastname: '', username: '', password: '', role: 'staff' };
 
 // Admin only: manage the accounts of Admin, Staff and Production Staff (and enable/disable any account).
 export default function Users() {
   const { user: me } = useAuth();
   const { data: users, loading, error, reload } = useFetch(() => getUsers(), []);
-  const { data: departments } = useFetch(() => getDepartments(), []);
   const [show, setShow] = useState(false);
   const [form, setForm] = useState(EMPTY);
   const [modalError, setModalError] = useState('');
@@ -29,7 +28,7 @@ export default function Users() {
     if (!form.firstname.trim() || !form.lastname.trim()) return setModalError('First and last name are required.');
     if (form.password.length < 6) return setModalError('Password must be at least 6 characters.');
     try {
-      await createUser({ ...form, department: form.role === 'production' ? form.department : null });
+      await createUser(form);
       setShow(false); setForm(EMPTY);
       setMsg({ type: 'success', text: 'User created.' });
       reload();
@@ -98,15 +97,6 @@ export default function Users() {
                 {['admin', 'staff', 'production'].map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
               </select>
             </div>
-            {form.role === 'production' && (
-              <div className="field">
-                <label>Department</label>
-                <select className="input" value={form.department} onChange={set('department')}>
-                  <option value="">Choose…</option>
-                  {(departments || []).map((d) => <option key={d}>{d}</option>)}
-                </select>
-              </div>
-            )}
           </div>
           <div className="muted" style={{ fontSize: 12 }}>Customers create their own accounts from the Register page.</div>
         </Modal>
