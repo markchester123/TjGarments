@@ -10,6 +10,7 @@ import Modal from '../../../components/common/Modal';
 import Alert from '../../../components/common/Alert';
 import Loader from '../../../components/common/Loader';
 import { formatDate, todayISO } from '../../../utils/dateHelpers';
+import useAuth from '../../../hooks/useAuth';
 
 // Feature 5: stock goes down automatically when production logs materials used
 // (see Production page). When a material reaches its reorder level it is flagged here.
@@ -22,6 +23,8 @@ export default function Inventory() {
   const [form, setForm] = useState({});
   const [modalError, setModalError] = useState('');
   const [msg, setMsg] = useState('');
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
 
   const isLow = (m) => m.qty_on_hand <= m.reorder_level;
 
@@ -76,11 +79,13 @@ export default function Inventory() {
         title="Inventory"
         subtitle="Track materials and keep stock ready for production."
         actions={
-          <>
-            <button className="btn ghost" onClick={() => openModal('add', { unit: 'pcs' })}>+ New material</button>
-            <button className="btn orange" onClick={() => openModal('stockin', { date_received: todayISO() })}>+ Stock in</button>
-            <button className="btn ghost" onClick={() => openModal('stockout')}>− Deduct used</button>
-          </>
+          isAdmin ? (
+            <>
+              <button className="btn ghost" onClick={() => openModal('add', { unit: 'pcs' })}>+ New material</button>
+              <button className="btn orange" onClick={() => openModal('stockin', { date_received: todayISO() })}>+ Stock in</button>
+              <button className="btn ghost" onClick={() => openModal('stockout')}>− Deduct used</button>
+            </>
+          ) : null
         }
       />
 
@@ -118,9 +123,13 @@ export default function Inventory() {
                   <td><ProgressBar value={m.qty_on_hand} max={Math.max(m.reorder_level * 2, m.qty_on_hand, 1)} tone={isLow(m) ? 'red' : 'green'} /></td>
                   <td><StatusBadge status={isLow(m) ? 'Reorder' : 'In stock'} /></td>
                   <td>
-                    <button className="btn small ghost" onClick={() => openModal('stockin', { material_id: m.material_id, date_received: todayISO() })}>+ Stock in</button>
-                    {' '}
-                    <button className="btn small ghost" onClick={() => openModal('stockout', { material_id: m.material_id })}>− Deduct</button>
+                    {isAdmin && (
+                      <>
+                        <button className="btn small ghost" onClick={() => openModal('stockin', { material_id: m.material_id, date_received: todayISO() })}>+ Stock in</button>
+                        {' '}
+                        <button className="btn small ghost" onClick={() => openModal('stockout', { material_id: m.material_id })}>− Deduct</button>
+                      </>
+                    )}
                   </td>
                 </tr>
               ))}

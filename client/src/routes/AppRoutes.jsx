@@ -57,6 +57,7 @@ export default function AppRoutes() {
             <Route path="production" element={<Production />} />
             <Route path="production/:id" element={<ProductionOrder />} />
             <Route path="designs" element={<Designs />} />
+            <Route path="inventory" element={<Inventory />} />
           </Route>
 
           {/* admin + staff */}
@@ -74,7 +75,6 @@ export default function AppRoutes() {
           {/* admin only */}
           <Route element={<ProtectedRoute roles={['admin']} />}>
             <Route index element={<Dashboard />} />
-            <Route path="inventory" element={<Inventory />} />
             <Route path="reports" element={<Reports />} />
             <Route path="users" element={<Users />} />
           </Route>

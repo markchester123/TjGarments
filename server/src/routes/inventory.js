@@ -57,7 +57,7 @@ router.post('/stock-in', requireRole('admin'), asyncHandler(async (req, res) => 
 }));
 
 // GET /api/inventory/stock-in  (history, newest first)
-router.get('/stock-in', requireRole('admin'), asyncHandler(async (req, res) => {
+router.get('/stock-in', requireRole('admin', 'production'), asyncHandler(async (req, res) => {
   const [rows] = await pool.query(
     `SELECT s.stock_in_id, s.material_id, s.qty_added, s.date_received, s.supplier, m.material_name
        FROM stock_in s JOIN material m ON m.material_id = s.material_id

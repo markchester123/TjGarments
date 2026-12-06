@@ -32,7 +32,7 @@ export const DEPT_LABELS = { Ready: 'Ready for release' };
 // Order status values (shown on the Orders page)
 export const ORDER_STATUSES = ['Pending', 'In Progress', 'Completed', 'Released', 'Cancelled'];
 
-export const ORDER_CHANNELS = ['Walk-in', 'Online'];
+export const ORDER_CHANNELS = ['Walk-in'];
 export const PAYMENT_TERMS = ['Cash', 'Credit'];
 export const PAYMENT_METHODS = ['Cash', 'GCash', 'Bank Transfer', 'Check', 'Other'];
 export const CUSTOMER_TYPES = ['Private', 'Government', 'Company', 'School', 'Other'];
@@ -67,6 +67,7 @@ export const MENU_BY_ROLE = {
   production: [
     { to: '/admin/production', label: 'Job Orders' },
     { to: '/admin/designs', label: 'Designs' },
+    { to: '/admin/inventory', label: 'Inventory' },
     { to: '/admin/account', label: 'My Account' },
   ],
   customer: [
