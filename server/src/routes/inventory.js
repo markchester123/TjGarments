@@ -37,7 +37,7 @@ router.post('/materials', requireRole('admin'), asyncHandler(async (req, res) =>
 }));
 
 // POST /api/inventory/stock-in  { material_id, qty_added, date_received, supplier }
-// The trigger trg_stock_in_ai adds qty_added to material.qty_on_hand.
+// The trigger trg_stock_in_ai adds qty_added to material.qty_on_hand; do not update it here too.
 router.post('/stock-in', requireRole('admin'), asyncHandler(async (req, res) => {
   const b = req.body || {};
   const material_id = Number(b.material_id);
@@ -49,12 +49,10 @@ router.post('/stock-in', requireRole('admin'), asyncHandler(async (req, res) => 
   const [[m]] = await pool.query('SELECT material_id FROM material WHERE material_id = ?', [material_id]);
   if (!m) throw new HttpError(400, 'Choose a material.');
 
-  await pool.query('INSERT INTO stock_in (material_id, qty_added, date_received, supplier) VALUES (?, ?, COALESCE(?, CURDATE()), ?)', [
-    material_id,
-    qty,
-    date,
-    clean(b.supplier, 100),
-  ]);
+  await pool.query(
+    'INSERT INTO stock_in (material_id, qty_added, date_received, supplier) VALUES (?, ?, COALESCE(?, CURDATE()), ?)',
+    [material_id, qty, date, clean(b.supplier, 100)]
+  );
   res.status(201).json({ ok: true });
 }));
 
@@ -85,7 +83,38 @@ router.post('/usage', requireRole('admin', 'production'), asyncHandler(async (re
     if (!m) throw new HttpError(400, 'Choose a material.');
     if (qty > Number(m.qty_on_hand)) throw new HttpError(400, `Not enough stock. Only ${Number(m.qty_on_hand)} ${m.unit} on hand.`);
 
-    await conn.query('INSERT INTO material_usage (order_id, material_id, qty_used) VALUES (?, ?, ?)', [order_id, material_id, qty]);
+    await conn.query(
+      'INSERT INTO material_usage (order_id, material_id, qty_used) VALUES (?, ?, ?)',
+      [order_id, material_id, qty]
+    );
+    const left = Number(m.qty_on_hand) - qty;
+    return { ok: true, low_stock: left <= Number(m.reorder_level), material: m.material_name };
+  });
+  res.status(201).json(result);
+}));
+
+// POST /api/inventory/stock-out  { material_id, qty_used, note }
+router.post('/stock-out', requireRole('admin'), asyncHandler(async (req, res) => {
+  const b = req.body || {};
+  const material_id = Number(b.material_id);
+  const qty = Number(b.qty_used);
+  if (!material_id) throw new HttpError(400, 'Choose a material.');
+  if (!(qty > 0)) throw new HttpError(400, 'Quantity used must be greater than 0.');
+
+  const result = await withTransaction(async (conn) => {
+    const [[m]] = await conn.query(
+      'SELECT material_name, unit, qty_on_hand, reorder_level FROM material WHERE material_id = ? FOR UPDATE',
+      [material_id]
+    );
+    if (!m) throw new HttpError(400, 'Choose a material.');
+    if (qty > Number(m.qty_on_hand)) {
+      throw new HttpError(400, `Not enough stock. Only ${Number(m.qty_on_hand)} ${m.unit} on hand.`);
+    }
+
+    await conn.query(
+      'UPDATE material SET qty_on_hand = qty_on_hand - ? WHERE material_id = ? AND qty_on_hand >= ?',
+      [qty, material_id, qty]
+    );
     const left = Number(m.qty_on_hand) - qty;
     return { ok: true, low_stock: left <= Number(m.reorder_level), material: m.material_name };
   });

@@ -67,6 +67,29 @@ export async function logUsage(data) {
   return http.post('/inventory/usage', data).then((r) => r.data);
 }
 
+// POST /api/inventory/stock-out { material_id, qty_used, note }
+// The server subtracts qty_used from qty_on_hand for materials used manually.
+export async function stockOut(data) {
+  if (USE_MOCK) {
+    const m = db.materials.find((x) => x.material_id === Number(data.material_id));
+    const qty = Number(data.qty_used);
+    if (!m) return fail('Choose a material.');
+    if (!(qty > 0)) return fail('Quantity used must be greater than 0.');
+    if (qty > m.qty_on_hand) return fail(`Not enough stock. Only ${m.qty_on_hand} ${m.unit} on hand.`);
+    m.qty_on_hand -= qty;
+    db.materialUsage.push({
+      usage_id: nextId('usage'),
+      order_id: null,
+      material_id: m.material_id,
+      qty_used: qty,
+      usage_date: todayISO(),
+      note: data.note || 'Manual stock deduction',
+    });
+    return delay({ ok: true, low_stock: m.qty_on_hand <= m.reorder_level, material: m.material_name });
+  }
+  return http.post('/inventory/stock-out', data).then((r) => r.data);
+}
+
 // GET /api/inventory/stock-in  (history)
 export async function getStockInHistory() {
   if (USE_MOCK) {

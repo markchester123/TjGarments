@@ -87,7 +87,7 @@ router.post('/orders/:id/transfer', requireRole('production'), asyncHandler(asyn
     const available = from ? dept[from] : Math.max(total - inDepartments, 0);
     if (pcs > available) throw new HttpError(400, `Only ${available} pcs available in ${from ? deptLabel(from) : NOT_STARTED}.`);
 
-    // materials: check the stock first, then record the usage
+    // Materials: validate stock, record usage (trigger deducts automatically), and return low-stock names.
     const lowStock = [];
     for (const [materialId, qty] of used) {
       const [[mat]] = await conn.query('SELECT material_name, unit, qty_on_hand FROM material WHERE material_id = ? FOR UPDATE', [materialId]);
@@ -95,7 +95,10 @@ router.post('/orders/:id/transfer', requireRole('production'), asyncHandler(asyn
       if (qty > Number(mat.qty_on_hand)) throw new HttpError(400, `Not enough ${mat.material_name}. Only ${Number(mat.qty_on_hand)} ${mat.unit} on hand.`);
     }
     for (const [materialId, qty] of used) {
-      await conn.query('INSERT INTO material_usage (order_id, material_id, qty_used) VALUES (?, ?, ?)', [orderId, materialId, qty]);
+      await conn.query(
+        'INSERT INTO material_usage (order_id, material_id, qty_used) VALUES (?, ?, ?)',
+        [orderId, materialId, qty]
+      );
       const [[mat]] = await conn.query('SELECT material_name, qty_on_hand, reorder_level FROM material WHERE material_id = ?', [materialId]);
       if (Number(mat.qty_on_hand) <= Number(mat.reorder_level)) lowStock.push(mat.material_name);
     }

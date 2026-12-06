@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import useFetch from '../../../hooks/useFetch';
-import { getMaterials, addMaterial, stockIn, getStockInHistory } from '../../../api/inventoryApi';
+import { getMaterials, addMaterial, stockIn, stockOut, getStockInHistory } from '../../../api/inventoryApi';
 import PageHeader from '../../../components/common/PageHeader';
 import StatCard from '../../../components/common/StatCard';
 import SearchBar from '../../../components/common/SearchBar';
@@ -18,7 +18,7 @@ export default function Inventory() {
   const { data: history, reload: reloadHistory } = useFetch(() => getStockInHistory(), []);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('All');
-  const [modal, setModal] = useState(null); // 'stockin' | 'add' | null
+  const [modal, setModal] = useState(null); // 'stockin' | 'stockout' | 'add' | null
   const [form, setForm] = useState({});
   const [modalError, setModalError] = useState('');
   const [msg, setMsg] = useState('');
@@ -43,10 +43,21 @@ export default function Inventory() {
 
   const submit = async () => {
     setModalError('');
+    if (modal === 'stockin') {
+      if (!form.material_id) return setModalError('Choose a material.');
+      if (!(Number(form.qty_added) > 0)) return setModalError('Enter a quantity greater than 0.');
+    }
+    if (modal === 'stockout') {
+      if (!form.material_id) return setModalError('Choose a material.');
+      if (!(Number(form.qty_used) > 0)) return setModalError('Enter a quantity greater than 0.');
+    }
     try {
       if (modal === 'stockin') {
         await stockIn(form);
         setMsg('Stock added.');
+      } else if (modal === 'stockout') {
+        await stockOut(form);
+        setMsg('Used material deducted.');
       } else {
         await addMaterial(form);
         setMsg('Material added.');
@@ -68,6 +79,7 @@ export default function Inventory() {
           <>
             <button className="btn ghost" onClick={() => openModal('add', { unit: 'pcs' })}>+ New material</button>
             <button className="btn orange" onClick={() => openModal('stockin', { date_received: todayISO() })}>+ Stock in</button>
+            <button className="btn ghost" onClick={() => openModal('stockout')}>− Deduct used</button>
           </>
         }
       />
@@ -105,7 +117,11 @@ export default function Inventory() {
                   <td className="num">{m.reorder_level} {m.unit}</td>
                   <td><ProgressBar value={m.qty_on_hand} max={Math.max(m.reorder_level * 2, m.qty_on_hand, 1)} tone={isLow(m) ? 'red' : 'green'} /></td>
                   <td><StatusBadge status={isLow(m) ? 'Reorder' : 'In stock'} /></td>
-                  <td><button className="btn small ghost" onClick={() => openModal('stockin', { material_id: m.material_id, date_received: todayISO() })}>+ Stock in</button></td>
+                  <td>
+                    <button className="btn small ghost" onClick={() => openModal('stockin', { material_id: m.material_id, date_received: todayISO() })}>+ Stock in</button>
+                    {' '}
+                    <button className="btn small ghost" onClick={() => openModal('stockout', { material_id: m.material_id })}>− Deduct</button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -130,7 +146,7 @@ export default function Inventory() {
 
       {modal && (
         <Modal
-          title={modal === 'stockin' ? 'Stock in (restock)' : 'New material'}
+          title={modal === 'stockin' ? 'Stock in (restock)' : modal === 'stockout' ? 'Deduct used material' : 'New material'}
           onClose={() => setModal(null)}
           footer={<><button className="btn ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn green" onClick={submit}>Save</button></>}
         >
@@ -149,6 +165,18 @@ export default function Inventory() {
                 <div className="field"><label>Date received</label><input className="input" type="date" value={form.date_received || ''} onChange={set('date_received')} /></div>
               </div>
               <div className="field"><label>Supplier</label><input className="input" value={form.supplier || ''} onChange={set('supplier')} /></div>
+            </>
+          ) : modal === 'stockout' ? (
+            <>
+              <div className="field">
+                <label>Material</label>
+                <select className="input" value={form.material_id || ''} onChange={set('material_id')}>
+                  <option value="">Choose…</option>
+                  {materials.map((m) => <option key={m.material_id} value={m.material_id}>{m.material_name} ({m.qty_on_hand} {m.unit} left)</option>)}
+                </select>
+              </div>
+              <div className="field"><label>Quantity used</label><input className="input" type="number" min="1" value={form.qty_used || ''} onChange={set('qty_used')} /></div>
+              <div className="field"><label>Notes (optional)</label><input className="input" value={form.note || ''} onChange={set('note')} placeholder="Used for an order or damaged stock" /></div>
             </>
           ) : (
             <>

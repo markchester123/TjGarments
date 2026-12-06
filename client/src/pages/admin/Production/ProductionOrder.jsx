@@ -58,6 +58,20 @@ export default function ProductionOrder() {
   const save = async () => {
     setFormError('');
     setMsg({ type: '', text: '' });
+
+    if (showMaterials) {
+      for (const row of used) {
+        if (row.material_id && !(Number(row.qty_used) > 0)) {
+          setFormError('Enter a quantity for each material used.');
+          return;
+        }
+        if (!row.material_id && Number(row.qty_used) > 0) {
+          setFormError('Choose a material for each quantity entered.');
+          return;
+        }
+      }
+    }
+
     setBusy(true);
     try {
       const res = await transferPieces(o.order_id, {
