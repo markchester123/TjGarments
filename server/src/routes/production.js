@@ -6,6 +6,7 @@ import { DEPARTMENTS, NOT_STARTED, previousDept } from '../utils/constants.js';
 import { loadOrder, loadOrders } from '../utils/orders.js';
 import { loadDesigns } from '../utils/designs.js';
 import { baseUrl } from '../utils/files.js';
+import { deductMaterialForUsage, hasMaterialUsageTrigger } from '../utils/inventory.js';
 
 const router = express.Router();
 
@@ -103,8 +104,11 @@ router.post('/orders/:id/transfer', requireRole('production'), asyncHandler(asyn
     const available = from ? dept[from] : Math.max(total - inDepartments, 0);
     if (pcs > available) throw new HttpError(400, `Only ${available} pcs available in ${from ? deptLabel(from) : NOT_STARTED}.`);
 
-    // Materials: validate stock, record usage (trigger deducts automatically), and return low-stock names.
+    // Materials: validate stock, record usage, and return low-stock names.
+    // MySQL triggers may not exist on a newly provisioned database, so the
+    // transaction also deducts stock directly when the trigger is absent.
     const lowStock = [];
+    const usageTriggerExists = await hasMaterialUsageTrigger(conn);
     for (const [materialId, qty] of used) {
       const [[mat]] = await conn.query('SELECT material_name, unit, qty_on_hand FROM material WHERE material_id = ? FOR UPDATE', [materialId]);
       if (!mat) throw new HttpError(400, 'Choose a material.');
@@ -115,8 +119,7 @@ router.post('/orders/:id/transfer', requireRole('production'), asyncHandler(asyn
         'INSERT INTO material_usage (order_id, material_id, qty_used) VALUES (?, ?, ?)',
         [orderId, materialId, qty]
       );
-      const [[mat]] = await conn.query('SELECT material_name, qty_on_hand, reorder_level FROM material WHERE material_id = ?', [materialId]);
-      if (Number(mat.qty_on_hand) <= Number(mat.reorder_level)) lowStock.push(mat.material_name);
+      await deductMaterialForUsage(conn, materialId, qty, usageTriggerExists);
     }
 
     // move the pieces: both departments change together

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import useFetch from '../../../hooks/useFetch';
-import { getMaterials, addMaterial, stockIn, stockOut, getStockInHistory } from '../../../api/inventoryApi';
+import { getMaterials, addMaterial, stockIn, stockOut, getStockInHistory, getUsageHistory } from '../../../api/inventoryApi';
 import PageHeader from '../../../components/common/PageHeader';
 import StatCard from '../../../components/common/StatCard';
 import SearchBar from '../../../components/common/SearchBar';
@@ -17,6 +17,7 @@ import useAuth from '../../../hooks/useAuth';
 export default function Inventory() {
   const { data: materials, loading, error, reload } = useFetch(() => getMaterials(), []);
   const { data: history, reload: reloadHistory } = useFetch(() => getStockInHistory(), []);
+  const { data: usage, reload: reloadUsage } = useFetch(() => getUsageHistory(), []);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('All');
   const [modal, setModal] = useState(null); // 'stockin' | 'stockout' | 'add' | null
@@ -68,6 +69,7 @@ export default function Inventory() {
       setModal(null);
       reload();
       reloadHistory();
+      reloadUsage();
     } catch (err) {
       setModalError(err.message);
     }
@@ -147,6 +149,26 @@ export default function Inventory() {
               {(history || []).length === 0 && <tr><td colSpan={4} className="empty">No stock-in records yet.</td></tr>}
               {(history || []).map((s) => (
                 <tr key={s.stock_in_id}><td>{formatDate(s.date_received)}</td><td>{s.material_name}</td><td className="num">+{s.qty_added}</td><td>{s.supplier || '—'}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="card">
+        <h3>Recent material usage</h3>
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>Date</th><th>Material</th><th className="num">Quantity used</th><th>Order</th></tr></thead>
+            <tbody>
+              {(usage || []).length === 0 && <tr><td colSpan={4} className="empty">No material usage records yet.</td></tr>}
+              {(usage || []).map((u) => (
+                <tr key={u.usage_id}>
+                  <td>{formatDate(u.usage_date)}</td>
+                  <td>{u.material_name}</td>
+                  <td className="num red-text">-{u.qty_used} {u.unit || ''}</td>
+                  <td>{u.order_id ? `#${u.order_id}` : 'Manual'}</td>
+                </tr>
               ))}
             </tbody>
           </table>

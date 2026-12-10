@@ -101,3 +101,19 @@ export async function getStockInHistory() {
   }
   return http.get('/inventory/stock-in').then((r) => r.data);
 }
+
+// GET /api/inventory/usage
+export async function getUsageHistory() {
+  if (USE_MOCK) {
+    return delay(
+      db.materialUsage
+        .map((u) => ({
+          ...u,
+          material_name: db.materials.find((m) => m.material_id === u.material_id)?.material_name,
+          unit: db.materials.find((m) => m.material_id === u.material_id)?.unit,
+        }))
+        .reverse()
+    );
+  }
+  return http.get('/inventory/usage').then((r) => r.data);
+}

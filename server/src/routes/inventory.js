@@ -3,6 +3,7 @@ import { pool, withTransaction } from '../db.js';
 import { requireRole } from '../middleware/auth.js';
 import { HttpError, asyncHandler } from '../utils/http.js';
 import { clean } from '../utils/format.js';
+import { deductMaterialForUsage, hasMaterialUsageTrigger } from '../utils/inventory.js';
 
 const router = express.Router();
 
@@ -66,8 +67,19 @@ router.get('/stock-in', requireRole('admin', 'production'), asyncHandler(async (
   res.json(rows.map((r) => ({ ...r, qty_added: Number(r.qty_added) })));
 }));
 
+// GET /api/inventory/usage  (recent material deductions)
+router.get('/usage', requireRole('admin', 'production'), asyncHandler(async (req, res) => {
+  const [rows] = await pool.query(
+    `SELECT u.usage_id, u.order_id, u.material_id, u.qty_used, u.usage_date, m.material_name, m.unit
+       FROM material_usage u JOIN material m ON m.material_id = u.material_id
+      ORDER BY u.usage_id DESC
+      LIMIT 100`
+  );
+  res.json(rows.map((r) => ({ ...r, qty_used: Number(r.qty_used) })));
+}));
+
 // POST /api/inventory/usage  { order_id, material_id, qty_used }
-// The trigger trg_material_usage_ai subtracts qty_used from the stock.
+// The trigger may subtract qty_used, or the transaction does it directly.
 router.post('/usage', requireRole('admin', 'production'), asyncHandler(async (req, res) => {
   const b = req.body || {};
   const material_id = Number(b.material_id);
@@ -87,6 +99,8 @@ router.post('/usage', requireRole('admin', 'production'), asyncHandler(async (re
       'INSERT INTO material_usage (order_id, material_id, qty_used) VALUES (?, ?, ?)',
       [order_id, material_id, qty]
     );
+    const usageTriggerExists = await hasMaterialUsageTrigger(conn);
+    await deductMaterialForUsage(conn, material_id, qty, usageTriggerExists);
     const left = Number(m.qty_on_hand) - qty;
     return { ok: true, low_stock: left <= Number(m.reorder_level), material: m.material_name };
   });
