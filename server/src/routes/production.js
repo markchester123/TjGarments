@@ -60,6 +60,22 @@ router.post('/orders/:id/transfer', requireRole('production'), asyncHandler(asyn
     if (!o) throw new HttpError(404, 'Order not found.');
     if (['Cancelled', 'Released'].includes(o.status)) throw new HttpError(400, `This order is ${o.status.toLowerCase()}.`);
 
+    // Production is allowed to start only after the customer has paid at least 50%.
+    const [[totalRow]] = await conn.query(
+      'SELECT COALESCE(SUM(subtotal), 0) AS total_amount FROM order_item WHERE order_id = ?',
+      [orderId]
+    );
+    const [[paidRow]] = await conn.query(
+      'SELECT COALESCE(SUM(amount), 0) AS paid FROM payment WHERE order_id = ?',
+      [orderId]
+    );
+    const totalAmount = Number(totalRow.total_amount);
+    const paidAmount = Number(paidRow.paid);
+    if (totalAmount > 0 && paidAmount + 0.005 < totalAmount * 0.5) {
+      const remainingDownPayment = totalAmount * 0.5 - paidAmount;
+      throw new HttpError(400, `Production cannot continue until at least 50% is paid. ₱${remainingDownPayment.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} more is required.`);
+    }
+
     // design approval gate
     const [[latest]] = await conn.query(
       'SELECT version_no, approval_status FROM design WHERE order_id = ? ORDER BY version_no DESC LIMIT 1',

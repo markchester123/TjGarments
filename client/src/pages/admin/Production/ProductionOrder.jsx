@@ -10,6 +10,7 @@ import { DEPARTMENTS } from '../../../utils/constants';
 import { NOT_STARTED, deptLabel, previousDept } from '../../../utils/production';
 import { formatShortDate, dueState } from '../../../utils/dateHelpers';
 import { orderCode } from '../../../utils/orderCode';
+import { formatPeso } from '../../../utils/formatPeso';
 
 const NO_MATERIAL = { material_id: '', qty_used: '' };
 
@@ -54,6 +55,9 @@ export default function ProductionOrder() {
   const totalAfter = preview.reduce((n, r) => n + r.after, 0);
   const design = o.design;
   const designBlocked = canUpdate && o.status !== 'Completed' && (!design || design.approval_status !== 'Approved');
+  const requiredPayment = Number(o.total_amount) * 0.5;
+  const paymentBlocked = canUpdate && Number(o.total_amount) > 0 && Number(o.paid) + 0.005 < requiredPayment;
+  const paymentShortfall = Math.max(requiredPayment - Number(o.paid), 0);
 
   const save = async () => {
     setFormError('');
@@ -117,6 +121,9 @@ export default function ProductionOrder() {
         {designBlocked && (design
           ? `Design v${design.version_no} is "${design.approval_status}". Production cannot continue until the customer approves it.`
           : 'No layout has been uploaded yet. Upload a design and get the customer approval first.')}
+      </Alert>
+      <Alert type="error" style={{ display: paymentBlocked ? 'block' : 'none' }}>
+        {paymentBlocked && `At least 50% payment is required before proceeding. ${formatPeso(paymentShortfall)} still unpaid.`}
       </Alert>
 
       <div className="transfer-grid">
@@ -188,7 +195,7 @@ export default function ProductionOrder() {
               </div>
             )}
 
-            <button className="btn orange block" style={{ marginTop: 14 }} onClick={save} disabled={busy || !valid}>{busy ? 'Saving…' : 'Save transfer'}</button>
+            <button className="btn orange block" style={{ marginTop: 14 }} onClick={save} disabled={busy || !valid || paymentBlocked}>{busy ? 'Saving…' : 'Save transfer'}</button>
           </div>
         ) : (
           <div className="card">
