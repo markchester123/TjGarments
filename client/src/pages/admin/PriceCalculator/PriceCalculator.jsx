@@ -13,7 +13,7 @@ import StatusBadge from '../../../components/common/StatusBadge';
 import { formatPeso } from '../../../utils/formatPeso';
 import { getUnitPrice, getRegularTier, getBulkTier, getNextTier, computeSubtotal } from '../../../utils/pricing';
 import { daysFromNow, leadTimeWarning } from '../../../utils/dateHelpers';
-import { LEAD_TIME_DAYS } from '../../../utils/constants';
+import { LEAD_TIME_DAYS, SIZE_LABELS } from '../../../utils/constants';
 
 const QUICK_QTY = [1, 10, 20, 50, 100];
 
@@ -28,7 +28,8 @@ export default function PriceCalculator() {
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState(null);
   const [qty, setQty] = useState(1);
-  const [lines, setLines] = useState([]); // [{ product_id, quantity }]
+  const [sizeCounts, setSizeCounts] = useState(() => Object.fromEntries(SIZE_LABELS.map((size) => [size, ''])));
+  const [lines, setLines] = useState([]); // [{ product_id, quantity, sizes }]
   const [customerId, setCustomerId] = useState('');
   const [dueDate, setDueDate] = useState(daysFromNow(LEAD_TIME_DAYS));
   const [paid, setPaid] = useState('');
@@ -64,15 +65,45 @@ export default function PriceCalculator() {
     setError('');
   };
 
+  const sizeSum = SIZE_LABELS.reduce((sum, size) => sum + (Number(sizeCounts[size]) || 0), 0);
+
+  const setSizeCount = (size, value) => {
+    setSizeCounts((counts) => ({ ...counts, [size]: value }));
+  };
+
+  const selectProduct = (productId) => {
+    setSelectedId(productId);
+    setSizeCounts(Object.fromEntries(SIZE_LABELS.map((size) => [size, ''])));
+  };
+
   const addLine = () => {
     setError('');
     if (!selected || !(Number(qty) > 0)) return;
+    if (sizeSum > 0 && sizeSum !== Number(qty)) {
+      setError('Sizes must add up to the number of pieces, or leave them blank.');
+      return;
+    }
+    const sizes = SIZE_LABELS
+      .filter((size) => Number(sizeCounts[size]) > 0)
+      .map((size) => ({ size_label: size, quantity: Number(sizeCounts[size]) }));
     // same product again: add to the existing line so bulk pricing uses the combined quantity
     setLines((ls) => {
       const found = ls.find((l) => l.product_id === selected.product_id);
-      if (found) return ls.map((l) => (l === found ? { ...l, quantity: l.quantity + Number(qty) } : l));
-      return [...ls, { product_id: selected.product_id, quantity: Number(qty) }];
+      if (found) {
+        return ls.map((l) => {
+          if (l !== found) return l;
+          const combinedSizes = [...(l.sizes || [])];
+          sizes.forEach((size) => {
+            const existing = combinedSizes.find((entry) => entry.size_label === size.size_label);
+            if (existing) existing.quantity += size.quantity;
+            else combinedSizes.push({ ...size });
+          });
+          return { ...l, quantity: l.quantity + Number(qty), sizes: combinedSizes };
+        });
+      }
+      return [...ls, { product_id: selected.product_id, quantity: Number(qty), sizes }];
     });
+    setSizeCounts(Object.fromEntries(SIZE_LABELS.map((size) => [size, ''])));
   };
 
   const save = async () => {
@@ -90,7 +121,7 @@ export default function PriceCalculator() {
         due_date: dueDate,
         down_payment: paidNum,
         payment_method: 'Cash',
-        items: lines.map((l) => ({ product_id: l.product_id, quantity: l.quantity, sizes: [] })),
+        items: lines.map((l) => ({ product_id: l.product_id, quantity: l.quantity, sizes: l.sizes })),
       });
       navigate(`/admin/orders/${res.order_id}`);
     } catch (err) {
@@ -113,7 +144,7 @@ export default function PriceCalculator() {
               const r = getRegularTier(p);
               const b = getBulkTier(p);
               return (
-                <div key={p.product_id} className={`product-row ${selectedId === p.product_id ? 'on' : ''}`} onClick={() => setSelectedId(p.product_id)}>
+                <div key={p.product_id} className={`product-row ${selectedId === p.product_id ? 'on' : ''}`} onClick={() => selectProduct(p.product_id)}>
                   <strong>{p.product_name}</strong>
                   <span>{formatPeso(r?.unit_price)}</span>
                   <span>{b ? formatPeso(b.unit_price) : '—'}</span>
@@ -162,6 +193,29 @@ export default function PriceCalculator() {
                 </div>
                 <button className="btn" onClick={addLine}>Add to order</button>
               </div>
+
+              <div className="field mt">
+                <label>Size <span className="muted">(optional)</span></label>
+                <div className="tag-list">
+                  {SIZE_LABELS.map((size) => (
+                    <div key={size} style={{ width: 70 }}>
+                      <div className="muted" style={{ fontSize: 11, textAlign: 'center' }}>{size}</div>
+                      <input
+                        className="input"
+                        type="number"
+                        min="0"
+                        value={sizeCounts[size]}
+                        onChange={(e) => setSizeCount(size, e.target.value)}
+                      />
+                    </div>
+                  ))}
+                </div>
+                {sizeSum > 0 && sizeSum !== Number(qty) && (
+                  <div className="red-text" style={{ fontSize: 12, marginTop: 4 }}>
+                    Sizes add up to {sizeSum} but the number of pieces is {qty || 0}.
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>
@@ -179,6 +233,11 @@ export default function PriceCalculator() {
                 <div>
                   <strong>{l.name}</strong>
                   <div className="muted" style={{ fontSize: 12 }}>{l.quantity} × {formatPeso(l.unit)}</div>
+                  {l.sizes?.length > 0 && (
+                    <div className="muted" style={{ fontSize: 12 }}>
+                      {l.sizes.map((size) => `${size.size_label}: ${size.quantity}`).join(', ')}
+                    </div>
+                  )}
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <strong>{formatPeso(l.subtotal)}</strong>{' '}
