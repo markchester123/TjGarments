@@ -108,7 +108,9 @@ export async function loadOrders(db, { where = '1=1', params = [], orderBy = 'o.
       stage: stageOf(dept, total_qty, withDesign.has(r.order_id)),
       // the reference file the customer attached when ordering
       reference_file: r.reference_file ? displayFileName(r.reference_file) : '',
-      reference_url: r.reference_file ? `${baseUrl}/${r.reference_file}` : null,
+      reference_url: r.reference_file
+        ? (/^https?:\/\//i.test(r.reference_file) ? r.reference_file : `${baseUrl}/${r.reference_file}`)
+        : null,
       reference_type: r.reference_file ? mimeFromName(r.reference_file) : null,
     };
     for (const k of ['c_name', 'c_type', 'c_address', 'c_contact', 'c_fb', 'c_email']) delete order[k];

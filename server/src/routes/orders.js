@@ -7,6 +7,7 @@ import { ORDER_CHANNELS, PAYMENT_TERMS, PAYMENT_METHODS } from '../utils/constan
 import { loadOrder, loadOrders } from '../utils/orders.js';
 import { loadDesigns } from '../utils/designs.js';
 import { baseUrl, checkUpload, randomTag, removeUpload, safeFileName, saveUpload, uploadMemory } from '../utils/files.js';
+import { put, del } from '@vercel/blob';
 
 const router = express.Router();
 
@@ -152,14 +153,29 @@ router.post('/:id/reference-file', requireRole('admin', 'staff', 'customer'), up
   const [[o]] = await pool.query('SELECT order_id, customer_id, reference_file FROM customer_order WHERE order_id = ?', [id]);
   assertOwnOrder(req.user, o);
 
-  const rel = await saveUpload('references', `order${id}_${randomTag()}_${safeFileName(file.originalname)}`, file.buffer);
+  const name = `order${id}_${randomTag()}_${safeFileName(file.originalname)}`;
+  let rel;
+  if (process.env.BLOB_READ_WRITE_TOKEN) {
+    const blob = await put(`references/${name}`, file.buffer, {
+      access: 'public',
+      addRandomSuffix: false,
+      contentType: file.mimetype,
+    });
+    rel = blob.url;
+  } else {
+    rel = await saveUpload('references', name, file.buffer);
+  }
   try {
     await pool.query('UPDATE customer_order SET reference_file = ? WHERE order_id = ?', [rel, id]);
   } catch (err) {
-    await removeUpload(rel);
+    if (process.env.BLOB_READ_WRITE_TOKEN) await del(rel);
+    else await removeUpload(rel);
     throw err;
   }
-  if (o.reference_file) await removeUpload(o.reference_file); // replaced by the new one
+  if (o.reference_file) {
+    if (/^https?:\/\//i.test(o.reference_file) && process.env.BLOB_READ_WRITE_TOKEN) await del(o.reference_file);
+    else await removeUpload(o.reference_file);
+  }
   res.json({ ok: true });
 }));
 
