@@ -6,6 +6,7 @@ import { getOrders } from '../../../api/orderApi';
 import { getNotifications } from '../../../api/productionApi';
 import { getDesigns } from '../../../api/designApi';
 import DesignPreviewModal from '../../../components/designs/DesignPreviewModal';
+import ReferenceDesignModal from '../../../components/designs/ReferenceDesignModal';
 import PageHeader from '../../../components/common/PageHeader';
 import StatusBadge from '../../../components/common/StatusBadge';
 import Loader from '../../../components/common/Loader';
@@ -25,6 +26,7 @@ export default function MyOrders() {
   const { data: notes } = useFetch(() => getNotifications(user.customer_id), []);
   const { data: designs } = useFetch(() => getDesigns({ customer_id: user.customer_id }), []);
   const [viewing, setViewing] = useState(null);
+  const [viewingReference, setViewingReference] = useState(null);
   if (loading || error) return <Loader loading={loading} error={error} />;
 
   const ready = orders.filter((o) => o.status === 'Completed');
@@ -56,6 +58,9 @@ export default function MyOrders() {
               {latestDesignOf(designs, o.order_id) && (
                 <button className="btn small ghost" onClick={() => setViewing(latestDesignOf(designs, o.order_id))}>View design</button>
               )}
+              {o.reference_url && (
+                <button className="btn small ghost" onClick={() => setViewingReference(o)}>View reference</button>
+              )}
               <StatusBadge status={o.status} />
             </div>
           </div>
@@ -68,6 +73,7 @@ export default function MyOrders() {
       ))}
 
       {viewing && <DesignPreviewModal design={viewing} onClose={() => setViewing(null)} />}
+      {viewingReference && <ReferenceDesignModal order={viewingReference} onClose={() => setViewingReference(null)} />}
     </>
   );
 }
