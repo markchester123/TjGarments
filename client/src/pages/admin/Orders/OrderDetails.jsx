@@ -67,6 +67,7 @@ export default function OrderDetails() {
             {canEdit && showCancel && (
               <button className="btn red" onClick={() => window.confirm('Cancel this order?') && act(cancelOrder, 'Order cancelled.')}>Cancel order</button>
             )}
+            <button className="btn ghost" onClick={() => setShowReference(true)}>Reference design</button>
           </>
         }
       />

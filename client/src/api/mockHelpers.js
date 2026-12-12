@@ -19,6 +19,11 @@ export function enrichOrder(o) {
   }));
   // pieces per production department (+ the ones that have not started yet)
   const dept = { ...emptyDept(), ...(o.dept || {}) };
+  const referenceFile = o.reference_file;
+  const referenceName = typeof referenceFile === 'string' ? referenceFile : referenceFile?.name || '';
+  const referenceUrl = typeof referenceFile === 'string'
+    ? ''
+    : (referenceFile && typeof URL !== 'undefined' ? URL.createObjectURL(referenceFile) : '');
   return {
     ...o,
     dept,
@@ -33,6 +38,8 @@ export function enrichOrder(o) {
     total_qty,
     item_summary: items.map((i) => i.product_name).join(', '),
     payment_status: balance <= 0 && total_amount > 0 ? 'Paid' : paid > 0 ? 'Partial' : 'Unpaid',
+    reference_name: referenceName,
+    reference_url: referenceUrl,
   };
 }
 

@@ -58,9 +58,7 @@ export default function MyOrders() {
               {latestDesignOf(designs, o.order_id) && (
                 <button className="btn small ghost" onClick={() => setViewing(latestDesignOf(designs, o.order_id))}>View design</button>
               )}
-              {o.reference_url && (
-                <button className="btn small ghost" onClick={() => setViewingReference(o)}>View reference</button>
-              )}
+              <button className="btn small ghost" onClick={() => setViewingReference(o)}>View reference</button>
               <StatusBadge status={o.status} />
             </div>
           </div>

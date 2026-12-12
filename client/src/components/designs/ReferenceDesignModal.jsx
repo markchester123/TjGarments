@@ -16,7 +16,9 @@ export default function ReferenceDesignModal({ order, onClose }) {
           {isImage && <img src={order.reference_url} alt="Customer reference design" />}
           {isPdf && <iframe src={order.reference_url} title="Customer reference design PDF" />}
           {!isImage && !isPdf && (
-            <div className="muted" style={{ textAlign: 'center' }}>This reference file cannot be previewed in the page.</div>
+            <div className="muted" style={{ textAlign: 'center' }}>
+              {order?.reference_url || order?.reference_file ? 'This reference file cannot be previewed in the page.' : 'No reference design was attached to this order.'}
+            </div>
           )}
         </div>
         <div className="design-info">
