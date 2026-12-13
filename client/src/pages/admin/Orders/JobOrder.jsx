@@ -19,7 +19,6 @@ export default function JobOrder() {
   if (loading || error) return <Loader loading={loading} error={error} />;
 
   const latest = [...o.designs].sort((a, b) => b.version_no - a.version_no)[0];
-  const refImage = o.reference_url && /^image\//.test(o.reference_type || '');
   const layoutImage = latest?.file_url && (latest.file_type || '').startsWith('image/');
 
   return (
@@ -71,17 +70,7 @@ export default function JobOrder() {
           {!layoutImage && <div><b>Layout / design:</b> {latest ? `v${latest.version_no} (${latest.approval_status})` : 'Not yet uploaded'}</div>}
         </div>
 
-        {/* Pictures that are not the layout remain in the lower details area. */}
-        {refImage ? (
-          <div className="jo-images">
-            <figure>
-              <img src={o.reference_url} alt="Customer reference design" />
-              <figcaption>Customer reference design</figcaption>
-            </figure>
-          </div>
-        ) : (
-          o.reference_file && <div className="muted" style={{ fontSize: 12 }}>Reference file: {o.reference_file}</div>
-        )}
+        {/* The customer reference is the approved layout and appears in the Layout / design section above. */}
 
         <div className="sign">
           <div>

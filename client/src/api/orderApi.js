@@ -82,6 +82,20 @@ export async function createOrder(payload) {
         reference_no: '',
       });
     }
+    if (payload.reference_file && typeof payload.reference_file !== 'string') {
+      const ref = payload.reference_file;
+      db.designs.push({
+        design_id: nextId('design'),
+        order_id,
+        uploaded_by: payload.created_by,
+        file_name: ref.name,
+        file_url: typeof URL !== 'undefined' ? URL.createObjectURL(ref) : '',
+        file_type: ref.type,
+        version_no: 1,
+        approval_status: 'Approved',
+        approved_date: todayISO(),
+      });
+    }
     return delay({ order_id });
   }
   // The reference picture is a File, which cannot travel inside JSON: save the order first,

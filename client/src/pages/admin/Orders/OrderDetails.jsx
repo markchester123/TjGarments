@@ -10,7 +10,6 @@ import Loader from '../../../components/common/Loader';
 import StageTracker from '../../../components/orders/StageTracker';
 import PaymentModal from '../../../components/orders/PaymentModal';
 import DesignPreviewModal from '../../../components/designs/DesignPreviewModal';
-import ReferenceDesignModal from '../../../components/designs/ReferenceDesignModal';
 import { formatPeso } from '../../../utils/formatPeso';
 import { formatDate, dueState, daysUntil } from '../../../utils/dateHelpers';
 import { orderCode } from '../../../utils/orderCode';
@@ -22,7 +21,6 @@ export default function OrderDetails() {
   const [msg, setMsg] = useState({ type: '', text: '' });
   const [showPay, setShowPay] = useState(false);
   const [viewingLayout, setViewingLayout] = useState(null);
-  const [showReference, setShowReference] = useState(false);
 
   const canEdit = user.role === 'admin' || user.role === 'staff';
   const isProduction = user.role === 'production';
@@ -67,7 +65,6 @@ export default function OrderDetails() {
             {canEdit && showCancel && (
               <button className="btn red" onClick={() => window.confirm('Cancel this order?') && act(cancelOrder, 'Order cancelled.')}>Cancel order</button>
             )}
-            <button className="btn ghost" onClick={() => setShowReference(true)}>Reference design</button>
           </>
         }
       />
@@ -93,7 +90,6 @@ export default function OrderDetails() {
           {!isProduction && <div className="summary-line"><span className="muted">Payment terms</span><span>{o.payment_terms}</span></div>}
           {o.po_number && <div className="summary-line"><span className="muted">PO number</span><span>{o.po_number}</span></div>}
           {o.notes && <div className="mt"><span className="muted">Notes: </span>{o.notes}</div>}
-          <div className="summary-line mt"><span className="muted">Reference design</span>{o.reference_url ? <button className="btn small ghost" onClick={() => setShowReference(true)}>View reference</button> : <span className="muted">Not attached</span>}</div>
         </div>
 
         <div className="card">
@@ -181,13 +177,6 @@ export default function OrderDetails() {
         <DesignPreviewModal
           design={viewingLayout}
           onClose={() => setViewingLayout(null)}
-        />
-      )}
-
-      {showReference && (
-        <ReferenceDesignModal
-          order={o}
-          onClose={() => setShowReference(false)}
         />
       )}
     </>

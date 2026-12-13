@@ -46,6 +46,18 @@ router.get('/:id', requireRole('admin', 'staff', 'production', 'customer'), asyn
   const order = await loadOrder(pool, id, baseUrl(req));
   assertOwnOrder(req.user, order);
 
+  const [[reference]] = await pool.query('SELECT reference_file FROM customer_order WHERE order_id = ?', [id]);
+  if (reference?.reference_file) {
+    const [[existing]] = await pool.query('SELECT design_id FROM design WHERE order_id = ? AND file_path = ? LIMIT 1', [id, reference.reference_file]);
+    if (!existing) {
+      const [[latest]] = await pool.query('SELECT COALESCE(MAX(version_no), 0) + 1 AS next_version FROM design WHERE order_id = ?', [id]);
+      await pool.query(
+        "INSERT INTO design (order_id, uploaded_by, file_path, version_no, approval_status, approved_date) SELECT ?, created_by, ?, ?, 'Approved', CURDATE() FROM customer_order WHERE order_id = ?",
+        [id, reference.reference_file, latest.next_version, id]
+      );
+    }
+  }
+
   const [payments] = await pool.query(
     'SELECT payment_id, order_id, recorded_by, payment_date, amount, method, reference_no FROM payment WHERE order_id = ? ORDER BY payment_id',
     [id]
@@ -166,16 +178,24 @@ router.post('/:id/reference-file', requireRole('admin', 'staff', 'customer'), up
     rel = await saveUpload('references', name, file.buffer);
   }
   try {
-    await pool.query('UPDATE customer_order SET reference_file = ? WHERE order_id = ?', [rel, id]);
+    await withTransaction(async (conn) => {
+      await conn.query('UPDATE customer_order SET reference_file = ? WHERE order_id = ?', [rel, id]);
+
+      const [[latest]] = await conn.query(
+        'SELECT COALESCE(MAX(version_no), 0) + 1 AS next_version FROM design WHERE order_id = ?',
+        [id]
+      );
+      await conn.query(
+        "INSERT INTO design (order_id, uploaded_by, file_path, version_no, approval_status, approved_date) VALUES (?, ?, ?, ?, 'Approved', CURDATE())",
+        [id, req.user.user_id, rel, latest.next_version]
+      );
+    });
   } catch (err) {
     if (process.env.BLOB_READ_WRITE_TOKEN) await del(rel);
     else await removeUpload(rel);
     throw err;
   }
-  if (o.reference_file) {
-    if (/^https?:\/\//i.test(o.reference_file) && process.env.BLOB_READ_WRITE_TOKEN) await del(o.reference_file);
-    else await removeUpload(o.reference_file);
-  }
+  // Keep prior versions intact; the new reference becomes the latest approved layout.
   res.json({ ok: true });
 }));
 
