@@ -1,8 +1,8 @@
 import express from 'express';
 import cors from 'cors';
 import { config } from './config.js';
-import { pool } from './db.js';
-import { authenticate } from './middleware/auth.js';
+import { pool, withTransaction } from './db.js';
+import { authenticate, requireRole } from './middleware/auth.js';
 import { errorHandler, notFound } from './utils/http.js';
 import { UPLOAD_ROOT, VIEWABLE } from './utils/files.js';
 
@@ -61,6 +61,85 @@ app.use('/api/inventory', authenticate, inventoryRoutes);
 app.use('/api/reports', authenticate, reportRoutes);
 app.use('/api/users', authenticate, userRoutes);
 app.use('/api/notifications', authenticate, notificationRoutes);
+
+app.post('/api/maintenance/reset-orders', async (req, res) => {
+  if (!process.env.RESET_ORDERS_SECRET || req.headers['x-reset-secret'] !== process.env.RESET_ORDERS_SECRET) {
+    return res.status(403).json({ error: 'Forbidden' });
+  }
+
+  const tables = ['item_size', 'notification', 'payment', 'production_transfer', 'material_usage', 'order_dept_qty', 'design', 'order_item', 'customer_order'];
+  const conn = await pool.getConnection();
+  try {
+    await conn.query('SET FOREIGN_KEY_CHECKS = 0');
+    for (const table of tables) {
+      if (table === 'customer_order') continue;
+      const [exists] = await conn.query(
+        'SELECT COUNT(*) AS count FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?',
+        [table]
+      );
+      if (Number(exists[0].count) > 0) await conn.query(`TRUNCATE TABLE \`${table}\``);
+    }
+    await conn.query('TRUNCATE TABLE customer_order');
+    await conn.query('SET FOREIGN_KEY_CHECKS = 1');
+    const [[count]] = await conn.query('SELECT COUNT(*) AS count FROM customer_order');
+    const [[state]] = await conn.query("SELECT AUTO_INCREMENT AS next_id FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'customer_order'");
+    return res.json({ ok: true, order_count: Number(count.count), next_id: Number(state?.next_id || 1) });
+  } catch (err) {
+    await conn.query('SET FOREIGN_KEY_CHECKS = 1').catch(() => {});
+    return res.status(500).json({ error: err.message });
+  } finally {
+    conn.release();
+  }
+});
+
+app.post('/api/maintenance/reset-users', authenticate, async (req, res) => {
+  if (!req.user?.admin) return res.status(403).json({ error: 'Forbidden' });
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.query('SET FOREIGN_KEY_CHECKS = 0');
+    await conn.query(`DELETE FROM user WHERE email NOT LIKE 'sample%';`);
+    await conn.query('SET FOREIGN_KEY_CHECKS = 1');
+    return res.json({ ok: true });
+  } catch (err) {
+    await conn.query('SET FOREIGN_KEY_CHECKS = 1').catch(() => {});
+    return res.status(500).json({ error: err.message });
+  } finally {
+    conn.release();
+  }
+});
+
+app.post('/api/maintenance/cleanup-visible-data', authenticate, requireRole('admin'), async (req, res) => {
+  const visibleUsernames = ['koy', 'bai', 'yukihiro', 'benhard', 'bajek', 'jiro'];
+  try {
+    const result = await withTransaction(async (conn) => {
+      await conn.query('SET FOREIGN_KEY_CHECKS = 0');
+      for (const table of ['item_size', 'order_dept_qty', 'production_task', 'production_transfer', 'material_usage', 'payment', 'design', 'notification', 'order_item', 'customer_order']) {
+        const [exists] = await conn.query(
+          'SELECT COUNT(*) AS count FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?',
+          [table]
+        );
+        if (Number(exists[0].count) > 0) await conn.query(`DELETE FROM \`${table}\``);
+      }
+
+      const placeholders = visibleUsernames.map(() => '?').join(', ');
+      const [removedUsers] = await conn.query(
+        `SELECT user_id, username, firstname, lastname FROM users WHERE LOWER(username) IN (${placeholders})`,
+        visibleUsernames
+      );
+      await conn.query(`DELETE FROM users WHERE LOWER(username) IN (${placeholders})`, visibleUsernames);
+      const visibleNames = ['sasa sasa', 'jiro boshi', 'john macky azarcon', 'john wacky azarcon', 'koy cabanero', 'bai toto'];
+      const namePlaceholders = visibleNames.map(() => 'LOWER(?)').join(', ');
+      await conn.query(`DELETE FROM customers WHERE CONCAT(LOWER(name), '') IN (${namePlaceholders})`, visibleNames);
+      await conn.query('SET FOREIGN_KEY_CHECKS = 1');
+
+      return { removedUsers, deletedOrders: true, deletedCustomers: true };
+    });
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
 
 app.use(notFound);
 app.use(errorHandler);
