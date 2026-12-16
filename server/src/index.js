@@ -141,6 +141,51 @@ app.post('/api/maintenance/cleanup-visible-data', authenticate, requireRole('adm
   }
 });
 
+app.post('/api/maintenance/remove-visible-customer', async (req, res) => {
+  try {
+    const result = await withTransaction(async (conn) => {
+      await conn.query('SET FOREIGN_KEY_CHECKS = 0');
+
+      const customerName = 'Ceghijknorsvyz Hoardex';
+      const username = 'glnohrdx';
+
+      const [customers] = await conn.query(
+        'SELECT customer_id, name FROM customers WHERE LOWER(TRIM(name)) = LOWER(TRIM(?))',
+        [customerName]
+      );
+      const [users] = await conn.query(
+        'SELECT user_id, username FROM users WHERE LOWER(TRIM(username)) = LOWER(TRIM(?))',
+        [username]
+      );
+
+      for (const customer of customers) {
+        await conn.query('DELETE FROM item_size WHERE item_id IN (SELECT item_id FROM order_item WHERE order_id IN (SELECT order_id FROM customer_order WHERE customer_id = ?))', [customer.customer_id]);
+        await conn.query('DELETE FROM payment WHERE order_id IN (SELECT order_id FROM customer_order WHERE customer_id = ?)', [customer.customer_id]);
+        await conn.query('DELETE FROM notification WHERE order_id IN (SELECT order_id FROM customer_order WHERE customer_id = ?)', [customer.customer_id]);
+        await conn.query('DELETE FROM design WHERE order_id IN (SELECT order_id FROM customer_order WHERE customer_id = ?)', [customer.customer_id]);
+        await conn.query('DELETE FROM production_transfer WHERE order_id IN (SELECT order_id FROM customer_order WHERE customer_id = ?)', [customer.customer_id]);
+        await conn.query('DELETE FROM order_dept_qty WHERE order_id IN (SELECT order_id FROM customer_order WHERE customer_id = ?)', [customer.customer_id]);
+        await conn.query('DELETE FROM order_item WHERE order_id IN (SELECT order_id FROM customer_order WHERE customer_id = ?)', [customer.customer_id]);
+        await conn.query('DELETE FROM customer_order WHERE customer_id = ?', [customer.customer_id]);
+        await conn.query('DELETE FROM users WHERE customer_id = ?', [customer.customer_id]);
+        await conn.query('DELETE FROM customers WHERE customer_id = ?', [customer.customer_id]);
+      }
+
+      for (const user of users) {
+        await conn.query('DELETE FROM users WHERE user_id = ?', [user.user_id]);
+      }
+
+      await conn.query('SET FOREIGN_KEY_CHECKS = 1');
+      return { customers, users };
+    });
+
+    res.json({ ok: true, removedCustomers: result.customers, removedUsers: result.users });
+  } catch (err) {
+    await pool.query('SET FOREIGN_KEY_CHECKS = 1').catch(() => {});
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
 app.use(notFound);
 app.use(errorHandler);
 
