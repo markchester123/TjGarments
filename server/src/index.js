@@ -216,7 +216,7 @@ app.post('/api/maintenance/remove-pictured-customer-20261217', authenticate, req
   }
 });
 
-app.post('/api/maintenance/remove-all-orders-now', async (req, res) => {
+app.post('/api/maintenance/remove-all-orders-now', authenticate, requireRole('admin'), async (req, res) => {
   try {
     const result = await withTransaction(async (conn) => {
       await conn.query('SET FOREIGN_KEY_CHECKS = 0');
