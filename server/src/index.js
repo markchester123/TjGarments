@@ -150,8 +150,8 @@ app.post('/api/maintenance/remove-visible-customer', async (req, res) => {
       const username = 'glnohrdx';
 
       const [customers] = await conn.query(
-        'SELECT customer_id, name FROM customers WHERE LOWER(TRIM(name)) = LOWER(TRIM(?))',
-        [customerName]
+        'SELECT customer_id, name FROM customers WHERE LOWER(TRIM(name)) = LOWER(TRIM(?)) OR TRIM(contact_no) = ?',
+        [customerName, '09813616116']
       );
       const [users] = await conn.query(
         'SELECT user_id, username FROM users WHERE LOWER(TRIM(username)) = LOWER(TRIM(?))',
