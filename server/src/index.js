@@ -186,6 +186,36 @@ app.post('/api/maintenance/remove-visible-customer', async (req, res) => {
   }
 });
 
+app.post('/api/maintenance/remove-pictured-customer-20261217', async (req, res) => {
+  try {
+    const result = await withTransaction(async (conn) => {
+      await conn.query('SET FOREIGN_KEY_CHECKS = 0');
+      const [customers] = await conn.query(
+        'SELECT customer_id, name FROM customers WHERE LOWER(TRIM(name)) = LOWER(TRIM(?)) OR TRIM(contact_no) = ?',
+        ['Ceghijknorsvyz Hoardex', '09813616116']
+      );
+      for (const customer of customers) {
+        await conn.query('DELETE FROM item_size WHERE item_id IN (SELECT item_id FROM order_item WHERE order_id IN (SELECT order_id FROM customer_order WHERE customer_id = ?))', [customer.customer_id]);
+        await conn.query('DELETE FROM payment WHERE order_id IN (SELECT order_id FROM customer_order WHERE customer_id = ?)', [customer.customer_id]);
+        await conn.query('DELETE FROM notification WHERE order_id IN (SELECT order_id FROM customer_order WHERE customer_id = ?)', [customer.customer_id]);
+        await conn.query('DELETE FROM design WHERE order_id IN (SELECT order_id FROM customer_order WHERE customer_id = ?)', [customer.customer_id]);
+        await conn.query('DELETE FROM production_transfer WHERE order_id IN (SELECT order_id FROM customer_order WHERE customer_id = ?)', [customer.customer_id]);
+        await conn.query('DELETE FROM order_dept_qty WHERE order_id IN (SELECT order_id FROM customer_order WHERE customer_id = ?)', [customer.customer_id]);
+        await conn.query('DELETE FROM order_item WHERE order_id IN (SELECT order_id FROM customer_order WHERE customer_id = ?)', [customer.customer_id]);
+        await conn.query('DELETE FROM customer_order WHERE customer_id = ?', [customer.customer_id]);
+        await conn.query('DELETE FROM users WHERE customer_id = ?', [customer.customer_id]);
+        await conn.query('DELETE FROM customers WHERE customer_id = ?', [customer.customer_id]);
+      }
+      await conn.query('SET FOREIGN_KEY_CHECKS = 1');
+      return customers;
+    });
+    res.json({ ok: true, removedCustomers: result });
+  } catch (err) {
+    await pool.query('SET FOREIGN_KEY_CHECKS = 1').catch(() => {});
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
 app.use(notFound);
 app.use(errorHandler);
 
