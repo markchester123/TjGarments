@@ -141,7 +141,7 @@ app.post('/api/maintenance/cleanup-visible-data', authenticate, requireRole('adm
   }
 });
 
-app.post('/api/maintenance/remove-visible-customer', async (req, res) => {
+app.post('/api/maintenance/remove-visible-customer', authenticate, requireRole('admin'), async (req, res) => {
   try {
     const result = await withTransaction(async (conn) => {
       await conn.query('SET FOREIGN_KEY_CHECKS = 0');
