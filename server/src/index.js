@@ -216,6 +216,34 @@ app.post('/api/maintenance/remove-pictured-customer-20261217', authenticate, req
   }
 });
 
+app.post('/api/maintenance/remove-all-orders-now', async (req, res) => {
+  try {
+    const result = await withTransaction(async (conn) => {
+      await conn.query('SET FOREIGN_KEY_CHECKS = 0');
+      const [orderCustomers] = await conn.query(
+        'SELECT DISTINCT customer_id FROM customer_order WHERE customer_id IS NOT NULL'
+      );
+      for (const table of ['item_size', 'order_dept_qty', 'production_task', 'production_transfer', 'material_usage', 'payment', 'design', 'notification', 'order_item', 'customer_order']) {
+        const [exists] = await conn.query(
+          'SELECT COUNT(*) AS count FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?',
+          [table]
+        );
+        if (Number(exists[0].count) > 0) await conn.query(`DELETE FROM \`${table}\``);
+      }
+      for (const row of orderCustomers) {
+        await conn.query('DELETE FROM users WHERE customer_id = ?', [row.customer_id]);
+        await conn.query('DELETE FROM customers WHERE customer_id = ?', [row.customer_id]);
+      }
+      await conn.query('SET FOREIGN_KEY_CHECKS = 1');
+      return { deletedOrders: true, deletedCustomers: orderCustomers };
+    });
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    await pool.query('SET FOREIGN_KEY_CHECKS = 1').catch(() => {});
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
 app.use(notFound);
 app.use(errorHandler);
 
