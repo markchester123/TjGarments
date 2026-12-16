@@ -30,15 +30,18 @@ export const db = {
   // Product + Price List tables combined: each product has its price tiers
   products: [
     { product_id: 1, product_name: 'School Uniform', category: 'Garment', is_active: true, tiers: [{ min_qty: 1, unit_price: 450 }, { min_qty: 50, unit_price: 400 }] },
-    { product_id: 2, product_name: 'Jersey Set', category: 'Garment', is_active: true, tiers: [{ min_qty: 1, unit_price: 650 }, { min_qty: 30, unit_price: 580 }] },
+    { product_id: 2, product_name: 'Jersey Set', category: 'Garment', is_active: true, tiers: [{ min_qty: 1, unit_price: 600 }] },
     { product_id: 3, product_name: 'Polo Shirt', category: 'Garment', is_active: true, tiers: [{ min_qty: 1, unit_price: 380 }, { min_qty: 50, unit_price: 340 }] },
     { product_id: 4, product_name: 'Event T-Shirt', category: 'Garment', is_active: true, tiers: [{ min_qty: 1, unit_price: 220 }, { min_qty: 100, unit_price: 190 }] },
     { product_id: 5, product_name: 'Scrub Suit', category: 'Garment', is_active: true, tiers: [{ min_qty: 1, unit_price: 520 }, { min_qty: 50, unit_price: 470 }] },
     { product_id: 6, product_name: 'Apron', category: 'Garment', is_active: true, tiers: [{ min_qty: 1, unit_price: 260 }, { min_qty: 50, unit_price: 240 }] },
-    { product_id: 7, product_name: 'PE Uniform', category: 'Garment', is_active: true, tiers: [{ min_qty: 1, unit_price: 350 }, { min_qty: 50, unit_price: 310 }] },
+    { product_id: 7, product_name: 'PE Uniform', category: 'Garment', is_active: true, tiers: [{ min_qty: 1, unit_price: 600 }] },
     { product_id: 8, product_name: 'Lanyard', category: 'Lanyard', is_active: true, tiers: [{ min_qty: 1, unit_price: 35 }, { min_qty: 100, unit_price: 28 }] },
     { product_id: 9, product_name: 'Tarpaulin (per piece)', category: 'Tarpaulin', is_active: true, tiers: [{ min_qty: 1, unit_price: 350 }, { min_qty: 5, unit_price: 320 }] },
     { product_id: 10, product_name: 'Custom Mug', category: 'Other', is_active: true, tiers: [{ min_qty: 1, unit_price: 120 }, { min_qty: 24, unit_price: 95 }] },
+    { product_id: 11, product_name: 'Teacher Uniform', category: 'Garment', is_active: true, tiers: [{ min_qty: 1, unit_price: 495 }] },
+    { product_id: 12, product_name: 'Embroidered Polo Shirt', category: 'Garment', is_active: true, tiers: [{ min_qty: 1, unit_price: 580 }] },
+    { product_id: 13, product_name: 'Jersey (per piece)', category: 'Garment', is_active: true, tiers: [{ min_qty: 1, unit_price: 480 }] },
   ],
 
   // Customer Order table + its Order Items and Item Sizes nested inside
