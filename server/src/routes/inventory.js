@@ -38,7 +38,7 @@ router.post('/materials', requireRole('admin'), asyncHandler(async (req, res) =>
 }));
 
 // POST /api/inventory/stock-in  { material_id, qty_added, date_received, supplier }
-// The trigger trg_stock_in_ai adds qty_added to material.qty_on_hand; do not update it here too.
+// Some databases have a trigger to update material.qty_on_hand; handle both schemas safely.
 router.post('/stock-in', requireRole('admin'), asyncHandler(async (req, res) => {
   const b = req.body || {};
   const material_id = Number(b.material_id);
@@ -47,13 +47,22 @@ router.post('/stock-in', requireRole('admin'), asyncHandler(async (req, res) => 
   if (!(qty > 0)) throw new HttpError(400, 'Quantity must be greater than 0.');
   const date = /^\d{4}-\d{2}-\d{2}$/.test(String(b.date_received || '')) ? b.date_received : null;
 
-  const [[m]] = await pool.query('SELECT material_id FROM material WHERE material_id = ?', [material_id]);
-  if (!m) throw new HttpError(400, 'Choose a material.');
+  await withTransaction(async (conn) => {
+    const [[m]] = await conn.query('SELECT material_id FROM material WHERE material_id = ? FOR UPDATE', [material_id]);
+    if (!m) throw new HttpError(400, 'Choose a material.');
 
-  await pool.query(
-    'INSERT INTO stock_in (material_id, qty_added, date_received, supplier) VALUES (?, ?, COALESCE(?, CURDATE()), ?)',
-    [material_id, qty, date, clean(b.supplier, 100)]
-  );
+    const [triggers] = await conn.query("SHOW TRIGGERS WHERE `Table` = 'stock_in'");
+    const stockInTriggerExists = triggers.some((trigger) => trigger.Trigger === 'trg_stock_in_ai');
+
+    await conn.query(
+      'INSERT INTO stock_in (material_id, qty_added, date_received, supplier) VALUES (?, ?, COALESCE(?, CURDATE()), ?)',
+      [material_id, qty, date, clean(b.supplier, 100)]
+    );
+
+    if (!stockInTriggerExists) {
+      await conn.query('UPDATE material SET qty_on_hand = qty_on_hand + ? WHERE material_id = ?', [qty, material_id]);
+    }
+  });
   res.status(201).json({ ok: true });
 }));
 
