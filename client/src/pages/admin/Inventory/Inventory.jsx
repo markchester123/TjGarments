@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import useFetch from '../../../hooks/useFetch';
-import { getMaterials, addMaterial, stockIn, stockOut, getStockInHistory, getUsageHistory } from '../../../api/inventoryApi';
+import { getMaterials, addMaterial, stockIn, stockOut, getStockInHistory, getUsageHistory, deleteMaterial } from '../../../api/inventoryApi';
 import PageHeader from '../../../components/common/PageHeader';
 import StatCard from '../../../components/common/StatCard';
 import SearchBar from '../../../components/common/SearchBar';
@@ -75,6 +75,32 @@ export default function Inventory() {
     }
   };
 
+  const removeMaterial = async (material) => {
+    if (!window.confirm(`Delete "${material.material_name}" and all its stock history?`)) return;
+    try {
+      await deleteMaterial(material.material_id);
+      setMsg(`${material.material_name} deleted.`);
+      reload();
+      reloadHistory();
+      reloadUsage();
+    } catch (err) {
+      setMsg(`Delete failed: ${err.message}`);
+    }
+  };
+
+  const handleDelete = async (material) => {
+    if (!confirm(`Delete ${material.material_name}?`)) return;
+    try {
+      await deleteMaterial(material.material_id);
+      setMsg('Material deleted.');
+      reload();
+      reloadHistory();
+      reloadUsage();
+    } catch (err) {
+      setModalError(err.message);
+    }
+  };
+
   return (
     <>
       <PageHeader
@@ -130,6 +156,8 @@ export default function Inventory() {
                         <button className="btn small ghost" onClick={() => openModal('stockin', { material_id: m.material_id, date_received: todayISO() })}>+ Stock in</button>
                         {' '}
                         <button className="btn small ghost" onClick={() => openModal('stockout', { material_id: m.material_id })}>− Deduct</button>
+                        {' '}
+                        <button className="btn small red" onClick={() => removeMaterial(m)}>Delete</button>
                       </>
                     )}
                   </td>

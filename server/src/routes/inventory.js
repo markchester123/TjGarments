@@ -144,4 +144,24 @@ router.post('/stock-out', requireRole('admin'), asyncHandler(async (req, res) =>
   res.status(201).json(result);
 }));
 
+// DELETE /api/inventory/materials/:id
+router.delete('/materials/:id', requireRole('admin'), asyncHandler(async (req, res) => {
+  const materialId = Number(req.params.id);
+  if (!materialId) throw new HttpError(400, 'Choose a material.');
+
+  await withTransaction(async (conn) => {
+    const [[material]] = await conn.query(
+      'SELECT material_id, material_name FROM material WHERE material_id = ? FOR UPDATE',
+      [materialId]
+    );
+    if (!material) throw new HttpError(404, 'Material not found.');
+
+    await conn.query('DELETE FROM material_usage WHERE material_id = ?', [materialId]);
+    await conn.query('DELETE FROM stock_in WHERE material_id = ?', [materialId]);
+    await conn.query('DELETE FROM material WHERE material_id = ?', [materialId]);
+  });
+
+  res.json({ ok: true });
+}));
+
 export default router;

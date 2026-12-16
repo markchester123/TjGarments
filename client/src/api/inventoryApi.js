@@ -117,3 +117,17 @@ export async function getUsageHistory() {
   }
   return http.get('/inventory/usage').then((r) => r.data);
 }
+
+// DELETE /api/inventory/materials/:id
+export async function deleteMaterial(materialId) {
+  if (USE_MOCK) {
+    const id = Number(materialId);
+    const index = db.materials.findIndex((m) => m.material_id === id);
+    if (index === -1) return fail('Material not found.');
+    db.materials.splice(index, 1);
+    db.stockIns = db.stockIns.filter((s) => s.material_id !== id);
+    db.materialUsage = db.materialUsage.filter((u) => u.material_id !== id);
+    return delay({ ok: true });
+  }
+  return http.delete(`/inventory/materials/${materialId}`).then((r) => r.data);
+}
