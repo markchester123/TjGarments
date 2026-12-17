@@ -1,5 +1,6 @@
 import express from 'express';
-import { pool } from '../db.js';
+import bcrypt from 'bcryptjs';
+import { pool, withTransaction } from '../db.js';
 import { requireRole } from '../middleware/auth.js';
 import { HttpError, asyncHandler } from '../utils/http.js';
 import { clean } from '../utils/format.js';
@@ -46,14 +47,33 @@ router.get('/:id', requireRole('admin', 'staff', 'customer'), asyncHandler(async
 router.post('/', requireRole('admin', 'staff'), asyncHandler(async (req, res) => {
   const b = req.body || {};
   const name = clean(b.name, 100);
+  const username = clean(b.username, 50);
+  const password = String(b.password || '');
   if (!name) throw new HttpError(400, 'Customer name is required.');
+  if (!username) throw new HttpError(400, 'Username is required.');
+  if (password.length < 6) throw new HttpError(400, 'Password must be at least 6 characters.');
   const customer_type = CUSTOMER_TYPES.includes(b.customer_type) ? b.customer_type : 'Private';
+  const passwordHash = await bcrypt.hash(password, 10);
 
-  const [r] = await pool.query(
-    'INSERT INTO customers (name, customer_type, address, contact_no, fb_name, email) VALUES (?, ?, ?, ?, ?, ?)',
-    [name, customer_type, clean(b.address, 150), clean(b.contact_no, 20), clean(b.fb_name, 100), clean(b.email, 100)]
-  );
-  const [rows] = await pool.query('SELECT * FROM customers WHERE customer_id = ?', [r.insertId]);
+  let customerId;
+  try {
+    customerId = await withTransaction(async (conn) => {
+      const [customer] = await conn.query(
+        'INSERT INTO customers (name, customer_type, address, contact_no, fb_name, email) VALUES (?, ?, ?, ?, ?, ?)',
+        [name, customer_type, clean(b.address, 150), clean(b.contact_no, 20), clean(b.fb_name, 100), clean(b.email, 100)]
+      );
+      await conn.query(
+        "INSERT INTO users (customer_id, firstname, lastname, username, password, role) VALUES (?, ?, '', ?, ?, 'Customer')",
+        [customer.insertId, clean(name, 50), username, passwordHash]
+      );
+      return customer.insertId;
+    });
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') throw new HttpError(409, 'Username is already taken.');
+    throw err;
+  }
+
+  const [rows] = await pool.query('SELECT * FROM customers WHERE customer_id = ?', [customerId]);
   res.status(201).json(rows[0]);
 }));
 

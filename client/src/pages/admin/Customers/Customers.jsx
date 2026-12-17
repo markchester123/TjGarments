@@ -11,7 +11,7 @@ import Loader from '../../../components/common/Loader';
 import { formatPeso } from '../../../utils/formatPeso';
 import { CUSTOMER_TYPES } from '../../../utils/constants';
 
-const EMPTY = { name: '', customer_type: 'Private', address: '', contact_no: '', fb_name: '', email: '' };
+const EMPTY = { name: '', customer_type: 'Private', address: '', contact_no: '', fb_name: '', email: '', username: '', password: '' };
 
 export default function Customers() {
   const { data: customers, loading, error, reload } = useFetch(() => getCustomers(), []);
@@ -21,6 +21,7 @@ export default function Customers() {
   const [form, setForm] = useState(EMPTY);
   const [modalError, setModalError] = useState('');
   const [msg, setMsg] = useState('');
+  const [saving, setSaving] = useState(false);
 
   const shown = useMemo(() => {
     if (!customers) return [];
@@ -41,12 +42,15 @@ export default function Customers() {
 
   const save = async () => {
     setModalError('');
+    setSaving(true);
     try {
       await createCustomer(form);
       setShow(false); setForm(EMPTY); setMsg('Customer added.');
       reload();
     } catch (err) {
       setModalError(err.message);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -103,7 +107,7 @@ export default function Customers() {
         <Modal
           title="Add customer"
           onClose={() => setShow(false)}
-          footer={<><button className="btn ghost" onClick={() => setShow(false)}>Cancel</button><button className="btn green" onClick={save}>Save customer</button></>}
+          footer={<><button className="btn ghost" onClick={() => setShow(false)}>Cancel</button><button className="btn green" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save customer'}</button></>}
         >
           <Alert type="error">{modalError}</Alert>
           <div className="field"><label>Name (person or organization)</label><input className="input" value={form.name} onChange={set('name')} /></div>
@@ -117,6 +121,8 @@ export default function Customers() {
             <div className="field"><label>Contact number</label><input className="input" value={form.contact_no} onChange={set('contact_no')} /></div>
             <div className="field"><label>Facebook name</label><input className="input" value={form.fb_name} onChange={set('fb_name')} /></div>
             <div className="field"><label>Email</label><input className="input" type="email" value={form.email} onChange={set('email')} /></div>
+            <div className="field"><label>Username</label><input className="input" autoComplete="off" value={form.username} onChange={set('username')} required /></div>
+            <div className="field"><label>Password (at least 6 characters)</label><input className="input" type="password" autoComplete="new-password" minLength={6} value={form.password} onChange={set('password')} required /></div>
           </div>
           <div className="field" style={{ marginBottom: 0 }}><label>Address</label><input className="input" value={form.address} onChange={set('address')} /></div>
         </Modal>

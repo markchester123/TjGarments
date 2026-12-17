@@ -41,8 +41,23 @@ export async function getCustomer(id) {
 export async function createCustomer(data) {
   if (USE_MOCK) {
     if (!data.name?.trim()) return fail('Customer name is required.');
-    const customer = { customer_id: nextId('customer'), ...data };
+    if (!data.username?.trim()) return fail('Username is required.');
+    if (!data.password || data.password.length < 6) return fail('Password must be at least 6 characters.');
+    if (db.users.some((u) => u.username.toLowerCase() === data.username.trim().toLowerCase())) return fail('Username is already taken.');
+    const { username, password, ...customerData } = data;
+    const customer = { customer_id: nextId('customer'), ...customerData };
     db.customers.push(customer);
+    db.users.push({
+      user_id: nextId('user'),
+      customer_id: customer.customer_id,
+      firstname: customer.name.slice(0, 50),
+      lastname: '',
+      username: username.trim(),
+      password,
+      role: 'customer',
+      department: null,
+      is_active: true,
+    });
     return delay(customer);
   }
   return http.post('/customers', data).then((r) => r.data);
